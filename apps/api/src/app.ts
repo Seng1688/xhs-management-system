@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm"
 import express from "express"
 
 import { db } from "./db/client.js"
+import { agentRouter } from "./modules/agent/agent.routes.js"
 import { aiRouter } from "./modules/ai/ai.routes.js"
 import { authRouter } from "./modules/auth/auth.routes.js"
 import { contentRouter } from "./modules/content/content.routes.js"
@@ -24,6 +25,7 @@ app.use(
   }),
 )
 app.use(express.json())
+app.use("/agent", agentRouter)
 app.use("/ai", aiRouter)
 app.use("/auth", authRouter)
 app.use("/content", contentRouter)

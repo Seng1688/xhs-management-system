@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import {
+  Bot,
   ChevronsLeft,
   ChevronsRight,
   FileText,
@@ -46,6 +47,11 @@ const navItems = [
     href: "/content",
     icon: FileText,
     label: "Content",
+  },
+  {
+    href: "/agent",
+    icon: Bot,
+    label: "Agent",
   },
 ] as const
 

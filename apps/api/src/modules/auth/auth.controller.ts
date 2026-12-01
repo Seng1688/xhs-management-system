@@ -40,7 +40,7 @@ const loginController: RequestHandler = async (req, res, next) => {
   }
 }
 
-const meController: RequestHandler = async (req, res, next) => {
+const requireSession: RequestHandler = async (req, res, next) => {
   try {
     const session = verifySessionToken(getCookie(req.headers.cookie, sessionCookieName))
 
@@ -57,10 +57,15 @@ const meController: RequestHandler = async (req, res, next) => {
       return
     }
 
-    res.json({ user })
+    res.locals.user = user
+    next()
   } catch (error) {
     next(error)
   }
+}
+
+const meController: RequestHandler = (_req, res) => {
+  res.json({ user: res.locals.user })
 }
 
 const logoutController: RequestHandler = (_req, res) => {
@@ -79,7 +84,11 @@ function getCookie(header: string | undefined, name: string) {
     const [key, ...value] = cookie.trim().split("=")
 
     if (key === name) {
-      return decodeURIComponent(value.join("="))
+      try {
+        return decodeURIComponent(value.join("="))
+      } catch {
+        return undefined
+      }
     }
   }
 
@@ -97,4 +106,4 @@ function getCookieOptions() {
   }
 }
 
-export { loginController, logoutController, meController }
+export { loginController, logoutController, meController, requireSession }

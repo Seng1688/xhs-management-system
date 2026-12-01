@@ -29,14 +29,19 @@ Keep the trailing slash on `N8N_WEBHOOK_URL`. Set `N8N_AUTH` to the key expected
 
 ## Run locally
 
-1. Use Node.js 22 and pnpm 10.33.4. Run `pnpm install` from the repo root.
+1. Use Node.js 22.13 or newer and pnpm 10.33.4. Run `pnpm install` from the repo root.
 2. Copy [the web example](apps/web/.env.example) to `apps/web/.env.local` and [the API example](apps/api/.env.example) to `apps/api/.env`. In the API file, set `PORT=4000`, `CORS_ORIGIN=http://localhost:3000`, `DATABASE_URL`, and `AUTH_SESSION_SECRET`.
 3. Start PostgreSQL. To use [Docker Compose](docker-compose.yml), make sure its named volumes exist, then run `docker compose up -d postgres`. For local workflows, fill in the `N8N_LOCAL_DB_*` settings from [the root example](.env.example) in a root `.env` file, use `postgres` as the database host, and run `docker compose up -d n8n`.
-4. Run `pnpm --filter api db:migrate`, then `pnpm dev`. Open `http://localhost:3000`. Sign-in requires an existing user in the database.
+4. Run `pnpm --filter api db:migrate` after setting up PostgreSQL. Then use `./dev.sh` to start PostgreSQL, the API, and the frontend with Webpack. Use `./dev.sh n8n` to start n8n too. Open `http://localhost:3000`. Sign-in requires an existing user in the database. Press Ctrl+C to stop the API and frontend. The Docker containers stay running.
+
+### Agent chat
+
+Start `xhs-agent` with its Azure settings and `XHS_AGENT_DATABASE_URL` configured. The management API uses `MASTRA_BASE_URL` (default `http://127.0.0.1:4112`) to reach Mastra. Open **Agent** in the sidebar to chat and review invitation drafts. **Refresh session** starts an empty conversation.
 
 ## Production setup
 
 - On Vercel, set `NEXT_PUBLIC_API_URL=/api` and `API_PROXY_URL=https://<api-host>/api` before building the website.
 - On the API server, use Nginx `location /api/` with `proxy_pass http://127.0.0.1:4000/;`. The trailing slash forwards `/api/auth/login` as `/auth/login`.
 - On the API, set `NODE_ENV=production`, `CORS_ORIGIN` to the website's address, a stable `AUTH_SESSION_SECRET`, and the production database and integration settings. Apply database migrations separately. See the [API Docker guide](apps/api/README.md) for the build and run commands.
+- For Agent chat, set `MASTRA_BASE_URL` to a private address reachable by the API and allow streaming through the proxy. Mastra should be reachable only by trusted services.
 - Verify the API and database through the website at `/api/health` and `/api/health/db`.
