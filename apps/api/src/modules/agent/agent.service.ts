@@ -1,4 +1,4 @@
-import { MastraClient } from "@mastra/client-js"
+import { MastraClient, MastraClientError } from "@mastra/client-js"
 import type { Response } from "express"
 import { z } from "zod"
 
@@ -77,6 +77,27 @@ function connectToAgent(signal?: AbortSignal) {
     abortSignal: signal,
   })
   return { client, agent: client.getAgent(agentId) }
+}
+
+async function logMastraConnection() {
+  try {
+    const { client } = connectToAgent(AbortSignal.timeout(5_000))
+    const agents = await client.listAgents(undefined, true)
+    if (!agents?.[agentId]) {
+      throw new AgentRequestError(502, `Agent ${agentId} is missing.`)
+    }
+    console.log(`Connected to Mastra (${agentId})`)
+  } catch (error) {
+    const reason =
+      error instanceof MastraClientError
+        ? `HTTP ${error.status}`
+        : error instanceof AgentRequestError
+          ? error.message
+          : error instanceof Error
+            ? error.name
+            : "Unknown error"
+    console.error(`Failed to connect to Mastra (${agentId}): ${reason}`)
+  }
 }
 
 async function activeThread(client: MastraClient, resourceId: string) {
@@ -358,6 +379,7 @@ async function relayStream(response: Response, stream: AgentStream) {
 export {
   AgentRequestError,
   decideApproval,
+  logMastraConnection,
   openChat,
   readChat,
   relayStream,
