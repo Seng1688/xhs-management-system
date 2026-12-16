@@ -8,10 +8,7 @@ import {
   SmartTable,
   type SmartTableTemplate,
 } from "@/components/table/smart-table"
-import {
-  useDeleteJoinerMutation,
-  useUpdateJoinerMutation,
-} from "@/hooks/use-joiners"
+import { useDeleteJoinerMutation } from "@/hooks/use-joiners"
 import type { Joiner } from "@/lib/joiners"
 
 type JoinersTableProps = {
@@ -22,7 +19,6 @@ type JoinersTableProps = {
 
 function JoinersTable({ isLoading, joiners, onEdit }: JoinersTableProps) {
   const deleteMutation = useDeleteJoinerMutation()
-  const updateMutation = useUpdateJoinerMutation()
   const [deletingJoiner, setDeletingJoiner] = React.useState<Joiner | null>(null)
 
   function confirmDeleteJoiner() {
@@ -49,33 +45,6 @@ function JoinersTable({ isLoading, joiners, onEdit }: JoinersTableProps) {
           header: "Email",
           id: "email",
           sortable: true,
-        },
-        {
-          header: "Reminder email",
-          id: "sendEmail",
-          render: (joiner) => (
-            <button
-              className={
-                joiner.sendEmail
-                  ? "rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200"
-                  : "rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground"
-              }
-              disabled={updateMutation.isPending}
-              type="button"
-              onClick={() =>
-                updateMutation.mutate({
-                  id: joiner.id,
-                  input: {
-                    sendEmail: !joiner.sendEmail,
-                  },
-                })
-              }
-            >
-              {joiner.sendEmail ? "On" : "Off"}
-            </button>
-          ),
-          sortable: true,
-          sortValue: (joiner) => String(joiner.sendEmail),
         },
         {
           header: "Updated",
@@ -110,7 +79,7 @@ function JoinersTable({ isLoading, joiners, onEdit }: JoinersTableProps) {
         },
       ],
     }),
-    [deleteMutation.isPending, isLoading, onEdit, updateMutation]
+    [deleteMutation.isPending, isLoading, onEdit]
   )
 
   return (

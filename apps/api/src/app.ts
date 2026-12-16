@@ -10,7 +10,6 @@ import { contentRouter } from "./modules/content/content.routes.js"
 import { invitationsRouter } from "./modules/invitations/invitations.routes.js"
 import { joinersRouter } from "./modules/joiners/joiners.routes.js"
 import { meRouter } from "./modules/me/me.routes.js"
-import { shopSearchRouter } from "./modules/shop-search/shop-search.routes.js"
 
 const app: ReturnType<typeof express> = express()
 const corsOrigins = (process.env.CORS_ORIGIN ?? "http://localhost:3000")
@@ -32,7 +31,6 @@ app.use("/content", contentRouter)
 app.use("/invitations", invitationsRouter)
 app.use("/joiners", joinersRouter)
 app.use("/me", meRouter)
-app.use("/shop-search", shopSearchRouter)
 app.use("/uploads", express.static(new URL("../uploads", import.meta.url).pathname))
 
 app.get("/", (_req, res) => {

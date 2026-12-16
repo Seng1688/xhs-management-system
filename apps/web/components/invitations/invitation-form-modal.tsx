@@ -1,18 +1,28 @@
 "use client"
 
-import { X } from "lucide-react"
+import { Bot, X } from "lucide-react"
+import { useState } from "react"
 
+import { ContentAiEditor } from "@/components/content/content-ai-editor"
+import { ContentEditorForm } from "@/components/content/content-editor-form"
 import { InvitationForm } from "@/components/invitations/invitation-form"
+import {
+  useInvitationContent,
+  useSaveContentForInvitationMutation,
+} from "@/hooks/use-content"
 import { useEscapeKey } from "@/hooks/use-escape-key"
+import type { Content } from "@/lib/content"
 import type { Invitation } from "@/lib/invitations"
 import { Button } from "@workspace/ui/components/button"
+import { Dialog } from "@workspace/ui/components/dialog"
+import { Tabs } from "@workspace/ui/components/tabs"
 
 type InvitationFormModalProps = {
   initialVisitDatetime?: string
   invitation: Invitation | null
   isOpen: boolean
   onCancel: () => void
-  onSaved: () => void
+  onSaved: (invitation: Invitation) => void
 }
 
 function InvitationFormModal({
@@ -37,7 +47,8 @@ function InvitationFormModal({
               {invitation ? "Edit invitation" : "Add invitation"}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Capture the key collaboration details before follow-up.
+              {invitation?.shopName ??
+                "Capture the key collaboration details before follow-up."}
             </p>
           </div>
           <Button
@@ -50,16 +61,155 @@ function InvitationFormModal({
             <X aria-hidden="true" />
           </Button>
         </div>
-        <div className="min-h-0 overflow-y-auto p-4">
-          <InvitationForm
-            key={invitation?.id ?? initialVisitDatetime ?? "new-invitation"}
-            initialVisitDatetime={initialVisitDatetime}
+        {invitation ? (
+          <InvitationEditTabs
+            key={invitation.id}
             invitation={invitation}
             onSaved={onSaved}
           />
-        </div>
+        ) : (
+          <div className="min-h-0 overflow-y-auto p-4">
+            <InvitationForm
+              key={initialVisitDatetime ?? "new-invitation"}
+              initialVisitDatetime={initialVisitDatetime}
+              invitation={null}
+              onSaved={onSaved}
+            />
+          </div>
+        )}
       </div>
     </div>
+  )
+}
+
+function InvitationEditTabs({
+  invitation,
+  onSaved,
+}: {
+  invitation: Invitation
+  onSaved: (invitation: Invitation) => void
+}) {
+  const [tab, setTab] = useState("invitation")
+  const viewingContent = tab === "content"
+  const triggerClassName =
+    "-mb-px border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=active]:border-primary data-[state=active]:text-foreground"
+
+  return (
+    <Tabs.Root
+      className="flex min-h-0 flex-col"
+      value={tab}
+      onValueChange={setTab}
+    >
+      <Tabs.List
+        aria-label="Edit invitation sections"
+        className="flex shrink-0 gap-2 border-b border-border px-4"
+      >
+        <Tabs.Trigger className={triggerClassName} value="invitation">
+          Invitation
+        </Tabs.Trigger>
+        <Tabs.Trigger className={triggerClassName} value="content">
+          Content
+        </Tabs.Trigger>
+      </Tabs.List>
+      <Tabs.Content
+        forceMount
+        className="min-h-0 overflow-y-auto p-4"
+        hidden={viewingContent}
+        value="invitation"
+      >
+        <InvitationForm invitation={invitation} onSaved={onSaved} />
+      </Tabs.Content>
+      <Tabs.Content
+        forceMount
+        className="min-h-0 flex-col data-[state=active]:flex"
+        hidden={!viewingContent}
+        value="content"
+      >
+        <InvitationContentEditor
+          active={viewingContent}
+          invitation={invitation}
+        />
+      </Tabs.Content>
+    </Tabs.Root>
+  )
+}
+
+function InvitationContentEditor({
+  active,
+  invitation,
+}: {
+  active: boolean
+  invitation: Invitation
+}) {
+  const [aiOpen, setAiOpen] = useState(false)
+  const [aiDraft, setAiDraft] = useState<Content | null>(null)
+  const invitationId = invitation.id
+  const contentQuery = useInvitationContent(invitationId, active)
+  const saveMutation = useSaveContentForInvitationMutation()
+
+  if (!contentQuery.data || !contentQuery.isFetchedAfterMount) {
+    if (contentQuery.isError && !contentQuery.isFetching) {
+      return (
+        <div className="flex flex-wrap items-center gap-3 p-4">
+          <p className="text-sm text-destructive" role="alert">
+            {contentQuery.error.message}
+          </p>
+          <Button
+            size="sm"
+            type="button"
+            variant="outline"
+            onClick={() => void contentQuery.refetch()}
+          >
+            Try again
+          </Button>
+        </div>
+      )
+    }
+
+    return (
+      <p className="p-4 text-sm text-muted-foreground" role="status">
+        Loading content…
+      </p>
+    )
+  }
+
+  const content = aiDraft ?? contentQuery.data.content
+
+  return (
+    <Dialog.Root open={aiOpen} onOpenChange={setAiOpen}>
+      <ContentEditorForm
+        key={aiDraft?.updatedAt}
+        actions={
+          <Dialog.Trigger asChild>
+            <Button
+              disabled={saveMutation.isPending}
+              type="button"
+              variant="outline"
+            >
+              <Bot aria-hidden="true" />
+              AI Generate
+            </Button>
+          </Dialog.Trigger>
+        }
+        content={content}
+        isSaving={saveMutation.isPending}
+        saveError={saveMutation.error?.message}
+        onSave={(input) => saveMutation.mutate({ input, invitationId })}
+      />
+      {aiOpen ? (
+        <ContentAiEditor
+          contentId={content?.id}
+          invitationId={invitationId}
+          shopName={invitation.shopName}
+          onClose={() => setAiOpen(false)}
+          onSaved={(draft) => {
+            setAiDraft(draft)
+            saveMutation.reset()
+            setAiOpen(false)
+          }}
+        />
+      ) : null}
+    </Dialog.Root>
   )
 }
 

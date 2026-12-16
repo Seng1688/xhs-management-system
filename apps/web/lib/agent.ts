@@ -31,9 +31,7 @@ export const invitationFields = {
 export type AgentApproval = {
   runId: string
   toolCallId: string
-  invitation: Partial<
-    Record<keyof typeof invitationFields | "shopSourceUrl", string>
-  >
+  invitation: Partial<Record<keyof typeof invitationFields, string>>
   joiners: string[]
 }
 

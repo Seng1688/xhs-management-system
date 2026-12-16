@@ -11,11 +11,10 @@ flowchart TD
     Web -->|"Production HTTPS"| Nginx["Nginx on the server"]
     Nginx -->|"Forwards to port 4000"| API
     API -->|"Reads and saves app data"| DB[("PostgreSQL")]
-    API -->|"Starts workflows"| N8N["n8n"]
     API -->|"Helps write drafts"| AI["Azure OpenAI"]
 ```
 
-The browser sends API requests to the website's own address, so sign-in cookies stay on the same domain. The API uses n8n for visit briefings, reminders, PDF uploads, and shop suggestions. Direct shop search uses OpenStreetMap's Nominatim service.
+The browser sends API requests to the website's own address, so sign-in cookies stay on the same domain.
 
 ## Local and production connections
 
@@ -23,16 +22,13 @@ The browser sends API requests to the website's own address, so sign-in cookies 
 | --- | --- | --- |
 | Website to API | `http://localhost:3000/api` → `http://localhost:4000` | Vercel `/api` → `https://<api-host>/api` on Nginx → Express on port 4000 |
 | API to PostgreSQL | `DATABASE_URL` points to local PostgreSQL on port 5432 | `DATABASE_URL` points to the production PostgreSQL database |
-| API to n8n | `N8N_WEBHOOK_URL=http://localhost:5678/webhook/` | `N8N_WEBHOOK_URL=https://<n8n-host>/webhook/` |
-
-Keep the trailing slash on `N8N_WEBHOOK_URL`. Set `N8N_AUTH` to the key expected by the workflows. The target n8n instance needs active workflows for the features you use.
 
 ## Run locally
 
 1. Use Node.js 22.13 or newer and pnpm 10.33.4. Run `pnpm install` from the repo root.
 2. Copy [the web example](apps/web/.env.example) to `apps/web/.env.local` and [the API example](apps/api/.env.example) to `apps/api/.env`. In the API file, set `PORT=4000`, `CORS_ORIGIN=http://localhost:3000`, `DATABASE_URL`, and `AUTH_SESSION_SECRET`.
-3. Start PostgreSQL. To use [Docker Compose](docker-compose.yml), make sure its named volumes exist, then run `docker compose up -d postgres`. For local workflows, fill in the `N8N_LOCAL_DB_*` settings from [the root example](.env.example) in a root `.env` file, use `postgres` as the database host, and run `docker compose up -d n8n`.
-4. Run `pnpm --filter api db:migrate` after setting up PostgreSQL. Then use `./dev.sh` to start PostgreSQL, the API, and the frontend with Webpack. Use `./dev.sh n8n` to start n8n too. Open `http://localhost:3000`. Sign-in requires an existing user in the database. Press Ctrl+C to stop the API and frontend. The Docker containers stay running.
+3. Start PostgreSQL. To use [Docker Compose](docker-compose.yml), make sure its named volume exists, then run `docker compose up -d postgres`.
+4. Run `pnpm --filter api db:migrate`, then `pnpm dev`. Open `http://localhost:3000` and sign in with an existing user account. Use `./run.sh` to start PostgreSQL and both apps together after the database is set up.
 
 ### Agent chat
 

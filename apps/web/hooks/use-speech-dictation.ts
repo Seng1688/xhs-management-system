@@ -24,6 +24,20 @@ type SpeechBrowser = Window & {
   webkitSpeechRecognition?: new () => SpeechRecognizer
 }
 
+const dictationLanguageKey = "xhs-agent-dictation-language"
+
+function loadDictationLanguage(): DictationLanguage {
+  if (typeof window === "undefined") return "en-US"
+
+  try {
+    return window.localStorage.getItem(dictationLanguageKey) === "zh-CN"
+      ? "zh-CN"
+      : "en-US"
+  } catch {
+    return "en-US"
+  }
+}
+
 const recognitionErrors: Partial<Record<string, string>> = {
   "audio-capture": "No microphone is available.",
   "language-not-supported":
@@ -39,7 +53,7 @@ export function useSpeechDictation(
   onTranscript: (text: string, language: DictationLanguage) => void
 ) {
   const recognizer = useRef<SpeechRecognizer | null>(null)
-  const [language, setLanguage] = useState<DictationLanguage>("en-US")
+  const [language, setLanguage] = useState(loadDictationLanguage)
   const [phase, setPhase] = useState<DictationPhase>("idle")
   const [error, setError] = useState("")
 
@@ -125,6 +139,11 @@ export function useSpeechDictation(
   function changeLanguage(value: DictationLanguage) {
     setLanguage(value)
     setError("")
+    try {
+      window.localStorage.setItem(dictationLanguageKey, value)
+    } catch {
+      // The selected language still applies when browser storage is unavailable.
+    }
   }
 
   return {

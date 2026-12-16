@@ -4,7 +4,9 @@ import {
   createJoiner,
   deleteJoiner,
   getJoiners,
+  saveAgentDefaultJoiners,
   type JoinerInput,
+  type JoinerList,
   type JoinerUpdate,
   updateJoiner,
 } from "@/lib/joiners"
@@ -17,6 +19,23 @@ function useJoiners() {
   return useQuery({
     queryFn: getJoiners,
     queryKey: joinersQueryKey,
+  })
+}
+
+function useSaveAgentDefaultJoinersMutation() {
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
+
+  return useMutation({
+    mutationFn: saveAgentDefaultJoiners,
+    onSuccess: async ({ defaultJoinerIds }) => {
+      await queryClient.cancelQueries({ queryKey: joinersQueryKey })
+      queryClient.setQueryData<JoinerList>(
+        joinersQueryKey,
+        (current) => current && { ...current, defaultJoinerIds }
+      )
+      toast({ title: "Default joiners saved", variant: "success" })
+    },
   })
 }
 
@@ -75,5 +94,6 @@ export {
   useCreateJoinerMutation,
   useDeleteJoinerMutation,
   useJoiners,
+  useSaveAgentDefaultJoinersMutation,
   useUpdateJoinerMutation,
 }

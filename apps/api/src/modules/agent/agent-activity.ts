@@ -1,15 +1,11 @@
-import { invitationApprovalSchema } from "./agent.dto.js"
+import { invitationApprovalShape } from "./agent.dto.js"
 
-const invitationFields = Object.keys(invitationApprovalSchema.shape).filter(
-  (field) => field !== "rawTextBackup" && field !== "shopSourceUrl"
+const invitationFields = Object.keys(invitationApprovalShape).filter(
+  (field) => field !== "rawTextBackup"
 )
 
 const toolFields = {
   skill: { input: ["name"], output: [] },
-  searchShop: {
-    input: ["query"],
-    output: ["outcome", "candidates", "message"],
-  },
   getJoiners: { input: [], output: ["outcome", "joiners", "message"] },
   prepareInvitation: { input: invitationFields, output: ["outcome", "fields"] },
   createInvitation: {

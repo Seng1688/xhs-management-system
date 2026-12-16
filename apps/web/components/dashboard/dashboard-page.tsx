@@ -1,12 +1,6 @@
 "use client"
 
-import {
-  AlertTriangle,
-  CalendarClock,
-  FileText,
-  Sparkles,
-  X,
-} from "lucide-react"
+import { AlertTriangle, CalendarClock, FileText } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import {
@@ -27,8 +21,6 @@ import {
   useEnsureContentMutation,
   useUpdateContentMutation,
 } from "@/hooks/use-content"
-import { useVisitPrepBriefingMutation } from "@/hooks/use-ai-invitation-analysis"
-import { useEscapeKey } from "@/hooks/use-escape-key"
 import { useInvitations } from "@/hooks/use-invitations"
 import type { Content, ContentInput } from "@/lib/content"
 import type { Invitation } from "@/lib/invitations"
@@ -122,10 +114,6 @@ function DashboardPage() {
   const { toast } = useToast()
   const [analyticsRange, setAnalyticsRange] =
     React.useState<AnalyticsRange>("thisYear")
-  const [visitPrepModal, setVisitPrepModal] =
-    React.useState<VisitPrepModalState | null>(null)
-  const [generatingInvitationId, setGeneratingInvitationId] =
-    React.useState<string | null>(null)
   const [openingContentInvitationId, setOpeningContentInvitationId] =
     React.useState<string | null>(null)
   const [editingInvitation, setEditingInvitation] =
@@ -135,7 +123,6 @@ function DashboardPage() {
   )
   const invitationsQuery = useInvitations(defaultFilters)
   const contentQuery = useContentInvitations()
-  const visitPrepMutation = useVisitPrepBriefingMutation()
   const ensureContentMutation = useEnsureContentMutation()
   const updateContentMutation = useUpdateContentMutation()
   const invitations = React.useMemo(
@@ -169,39 +156,6 @@ function DashboardPage() {
     [analyticsRange, invitations]
   )
   const isLoading = invitationsQuery.isLoading || contentQuery.isLoading
-
-  async function openVisitPrepBriefing(invitation: Invitation) {
-    setGeneratingInvitationId(invitation.id)
-    setVisitPrepModal({
-      invitation,
-      status: "loading",
-    })
-
-    try {
-      const briefing = await visitPrepMutation.mutateAsync(invitation.id)
-
-      setVisitPrepModal({
-        generatedAt: briefing.generatedAt,
-        html: briefing.html,
-        invitation,
-        status: "success",
-      })
-    } catch (error) {
-      const message = getErrorMessage(error, "Unable to generate visit prep.")
-
-      setVisitPrepModal({
-        error: message,
-        invitation,
-        status: "error",
-      })
-      toast({
-        title: message,
-        variant: "destructive",
-      })
-    } finally {
-      setGeneratingInvitationId(null)
-    }
-  }
 
   async function openContentEditor(invitation: Invitation) {
     setOpeningContentInvitationId(invitation.id)
@@ -299,13 +253,6 @@ function DashboardPage() {
           items={todayVisits}
           renderItem={(invitation) => (
             <InvitationReminderItem
-              action={
-                <VisitPrepButton
-                  disabled={visitPrepMutation.isPending}
-                  isLoading={generatingInvitationId === invitation.id}
-                  onClick={() => void openVisitPrepBriefing(invitation)}
-                />
-              }
               invitation={invitation}
               meta={formatVisitTime(invitation.visitDatetime)}
             />
@@ -322,13 +269,6 @@ function DashboardPage() {
           items={tomorrowVisits}
           renderItem={(invitation) => (
             <InvitationReminderItem
-              action={
-                <VisitPrepButton
-                  disabled={visitPrepMutation.isPending}
-                  isLoading={generatingInvitationId === invitation.id}
-                  onClick={() => void openVisitPrepBriefing(invitation)}
-                />
-              }
               invitation={invitation}
               meta={formatVisitTime(invitation.visitDatetime)}
             />
@@ -390,13 +330,6 @@ function DashboardPage() {
         range={analyticsRange}
         onRangeChange={setAnalyticsRange}
       />
-
-      {visitPrepModal ? (
-        <VisitPrepBriefingModal
-          state={visitPrepModal}
-          onClose={() => setVisitPrepModal(null)}
-        />
-      ) : null}
 
       {editingInvitation && editingContent ? (
         <ContentEditorModal
@@ -857,111 +790,6 @@ function InvitationReminderItem({
   )
 }
 
-function VisitPrepButton({
-  disabled,
-  isLoading,
-  onClick,
-}: {
-  disabled: boolean
-  isLoading: boolean
-  onClick: () => void
-}) {
-  return (
-    <Button
-      className="border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-500/30 dark:bg-teal-500/15 dark:text-teal-100 dark:hover:bg-teal-500/25"
-      disabled={disabled}
-      size="sm"
-      type="button"
-      variant="outline"
-      onClick={onClick}
-    >
-      <Sparkles aria-hidden="true" />
-      {isLoading ? "Generating..." : "AI prep"}
-    </Button>
-  )
-}
-
-type VisitPrepModalState =
-  | {
-      invitation: Invitation
-      status: "loading"
-    }
-  | {
-      error: string
-      invitation: Invitation
-      status: "error"
-    }
-  | {
-      generatedAt: string
-      html: string
-      invitation: Invitation
-      status: "success"
-    }
-
-function VisitPrepBriefingModal({
-  onClose,
-  state,
-}: {
-  onClose: () => void
-  state: VisitPrepModalState
-}) {
-  useEscapeKey(onClose, state.status === "success" || state.status === "error")
-
-  return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-foreground/40 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl">
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-4 py-3">
-          <div className="min-w-0">
-            <h2 className="font-heading text-lg font-semibold">
-              AI visit prep
-            </h2>
-            <p className="truncate text-sm text-muted-foreground">
-              {state.invitation.shopName}
-            </p>
-          </div>
-          <Button
-            aria-label="Close AI visit prep"
-            size="icon-sm"
-            type="button"
-            variant="ghost"
-            onClick={onClose}
-          >
-            <X aria-hidden="true" />
-          </Button>
-        </div>
-
-        <div className="min-h-0 overflow-y-auto p-4">
-          {state.status === "loading" ? (
-            <div className="rounded-lg border border-border bg-muted/30 p-4 text-sm text-muted-foreground">
-              Generating visit prep...
-            </div>
-          ) : null}
-
-          {state.status === "error" ? (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-              {state.error}
-            </div>
-          ) : null}
-
-          {state.status === "success" ? (
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                Generated {formatUpdatedAt(state.generatedAt)}
-              </p>
-              <iframe
-                className="h-[60vh] w-full rounded-lg border border-border bg-background"
-                sandbox=""
-                srcDoc={buildVisitPrepIframeDocument(state.html)}
-                title={`AI visit prep for ${state.invitation.shopName}`}
-              />
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function MissingInfoItem({ invitation }: { invitation: Invitation }) {
   const hints = getMissingFieldHints(invitation)
 
@@ -1350,77 +1178,6 @@ function formatShortMonth(date: Date) {
     month: "short",
     year: "2-digit",
   }).format(date)
-}
-
-function buildVisitPrepIframeDocument(html: string) {
-  return `<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';" />
-    <style>
-      :root {
-        color-scheme: light dark;
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      }
-      body {
-        margin: 0;
-        padding: 20px;
-        background: transparent;
-        color: #111827;
-        font-size: 14px;
-        line-height: 1.6;
-      }
-      section {
-        margin: 0 0 18px;
-        padding: 0 0 16px;
-        border-bottom: 1px solid #e5e7eb;
-      }
-      section:last-child {
-        border-bottom: 0;
-        margin-bottom: 0;
-        padding-bottom: 0;
-      }
-      h2 {
-        margin: 0 0 8px;
-        font-size: 18px;
-        line-height: 1.3;
-      }
-      h3 {
-        margin: 12px 0 6px;
-        font-size: 15px;
-      }
-      p {
-        margin: 0 0 8px;
-      }
-      ul, ol {
-        margin: 0;
-        padding-left: 20px;
-      }
-      li {
-        margin: 4px 0;
-      }
-      strong {
-        font-weight: 700;
-      }
-      small {
-        color: #6b7280;
-      }
-      @media (prefers-color-scheme: dark) {
-        body {
-          color: #f9fafb;
-        }
-        section {
-          border-color: #374151;
-        }
-        small {
-          color: #9ca3af;
-        }
-      }
-    </style>
-  </head>
-  <body>${html}</body>
-</html>`
 }
 
 function getErrorMessage(error: unknown, fallback: string) {

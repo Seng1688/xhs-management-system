@@ -4,11 +4,11 @@ import { test } from "node:test"
 import { toolActivity } from "./agent-activity.js"
 
 test("tool activity carries the same call ID across input and result events", () => {
-  const call = { toolName: "searchShop", toolCallId: "shop-1" }
+  const call = { toolName: "createInvitation", toolCallId: "invitation-1" }
   const started = toolActivity(
     {
       ...call,
-      args: { query: "Cedar Cafe", __mastraMetadata: { internal: true } },
+      args: { shopName: "Cedar Cafe", __mastraMetadata: { internal: true } },
     },
     "running"
   )
@@ -16,8 +16,8 @@ test("tool activity carries the same call ID across input and result events", ()
     {
       ...call,
       result: {
-        outcome: "unavailable",
-        message: "Could not verify shop details.",
+        outcome: "unconfirmed",
+        message: "Creation was not confirmed.",
         debug: "private",
       },
     },
@@ -25,12 +25,12 @@ test("tool activity carries the same call ID across input and result events", ()
   )
 
   assert.equal(started?.status, "running")
-  assert.deepEqual(started?.input, { query: "Cedar Cafe" })
+  assert.deepEqual(started?.input, { shopName: "Cedar Cafe" })
   assert.equal(started?.id, finished?.id)
   assert.equal(finished?.status, "failed")
   assert.deepEqual(finished?.output, {
-    outcome: "unavailable",
-    message: "Could not verify shop details.",
+    outcome: "unconfirmed",
+    message: "Creation was not confirmed.",
   })
 })
 

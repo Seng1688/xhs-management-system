@@ -64,6 +64,20 @@
       "when": 1783048448012,
       "tag": "0008_funny_network",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797426983457,
+      "tag": "0009_agent_invitation_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797427657087,
+      "tag": "0010_agent_default_joiners",
+      "breakpoints": true
     }
   ]
 }

@@ -3,8 +3,8 @@ import { z } from "zod"
 import type { NewJoiner } from "../../db/schema/index.js"
 import { parseDto, type DtoParseResult } from "../common/dto.js"
 
-type CreateJoinerDto = Pick<NewJoiner, "email" | "name" | "sendEmail">
-type UpdateJoinerDto = Partial<Pick<NewJoiner, "email" | "name" | "sendEmail">>
+type CreateJoinerDto = Pick<NewJoiner, "email" | "name">
+type UpdateJoinerDto = Partial<CreateJoinerDto>
 
 const requiredText = (message: string) =>
   z
@@ -21,24 +21,16 @@ const emailSchema = requiredText("Email is required.")
 const createJoinerSchema = z.object({
   email: emailSchema,
   name: requiredText("Name is required."),
-  sendEmail: z.boolean().default(true),
 })
 
 const updateJoinerSchema = z
   .object({
     email: emailSchema.optional(),
     name: requiredText("Name is required.").optional(),
-    sendEmail: z.boolean().optional(),
   })
-  .refine(
-    (value) =>
-      value.email !== undefined ||
-      value.name !== undefined ||
-      value.sendEmail !== undefined,
-    {
+  .refine((value) => value.email !== undefined || value.name !== undefined, {
     message: "At least one field is required.",
-    }
-  )
+  })
 
 function parseCreateJoinerDto(body: unknown): DtoParseResult<CreateJoinerDto> {
   const parsed = parseDto(createJoinerSchema, body)

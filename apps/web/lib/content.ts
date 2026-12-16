@@ -78,6 +78,22 @@ async function getContentInvitations() {
   return (await response.json()) as { items: ContentInvitationItem[] }
 }
 
+async function getContentForInvitation(
+  invitationId: string,
+  signal: AbortSignal
+) {
+  const response = await fetch(
+    `${apiUrl}/content/invitations/${invitationId}`,
+    { signal }
+  )
+
+  if (!response.ok) {
+    throw new Error(await getApiErrorMessage(response))
+  }
+
+  return (await response.json()) as { content: Content | null }
+}
+
 async function ensureContentForInvitation(invitationId: string) {
   const response = await fetch(
     `${apiUrl}/content/invitations/${invitationId}/ensure`,
@@ -95,13 +111,16 @@ async function saveContentForInvitation(
   invitationId: string,
   input: ContentInput
 ) {
-  const response = await fetch(`${apiUrl}/content/invitations/${invitationId}`, {
-    body: JSON.stringify(input),
-    headers: {
-      "Content-Type": "application/json",
-    },
-    method: "POST",
-  })
+  const response = await fetch(
+    `${apiUrl}/content/invitations/${invitationId}`,
+    {
+      body: JSON.stringify(input),
+      headers: {
+        "Content-Type": "application/json",
+      },
+      method: "POST",
+    }
+  )
 
   if (!response.ok) {
     throw new Error(await getApiErrorMessage(response))
@@ -202,6 +221,7 @@ async function getApiErrorMessage(response: Response) {
 export {
   ensureContentForInvitation,
   getAssistantSettings,
+  getContentForInvitation,
   getContentInvitations,
   saveContentForInvitation,
   sendContentAiMessage,

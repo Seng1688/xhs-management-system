@@ -657,7 +657,6 @@ function ResponseTimer() {
 
 const toolLabels: Record<string, string> = {
   skill: "Load skill",
-  searchShop: "Search for shop",
   getJoiners: "Look up joiners",
   prepareInvitation: "Prepare invitation",
   createInvitation: "Create invitation",
@@ -776,21 +775,6 @@ function InvitationApproval({
             </dd>
           </div>
         ))}
-        {approval.invitation.shopSourceUrl ? (
-          <div className="contents">
-            <dt className="text-muted-foreground">Source</dt>
-            <dd>
-              <a
-                href={approval.invitation.shopSourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-primary underline"
-              >
-                View shop source
-              </a>
-            </dd>
-          </div>
-        ) : null}
       </dl>
       <div className="flex flex-wrap gap-2 pt-1">
         <Button

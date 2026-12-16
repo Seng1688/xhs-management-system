@@ -19,7 +19,7 @@ function JoinersHeader({ joinerCount, onCreateNew }: JoinersHeaderProps) {
             Joiners
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground">
-            Manage people who can join visits and receive visit reminder emails.
+            Manage people who can join visits.
           </p>
         </div>
       </div>

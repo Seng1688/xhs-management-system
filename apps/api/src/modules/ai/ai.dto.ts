@@ -99,9 +99,8 @@ const invitationDraftSchema = {
       required: invitationDraftFields,
       type: "object",
     },
-    shopDescription: { type: ["string", "null"] },
   },
-  required: ["draft", "confidence", "shopDescription"],
+  required: ["draft", "confidence"],
   type: "object",
 } as const
 

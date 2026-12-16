@@ -12,7 +12,7 @@ const optionalText = z
   .nullish()
   .transform((value) => value ?? undefined)
 
-const invitationApprovalSchema = z.strictObject({
+const invitationApprovalShape = {
   shopName: z.string(),
   visitType: z.enum(visitTypes),
   status: z.enum(invitationStatuses),
@@ -28,12 +28,26 @@ const invitationApprovalSchema = z.strictObject({
     .transform((value) => value ?? undefined),
   rawTextBackup: optionalText,
   remarks: z.string(),
-  shopSourceUrl: z
-    .url({ protocol: /^https?$/ })
-    .nullish()
-    .transform((value) => value ?? undefined),
-})
+}
+
+// Discard the retired source field on pending approvals saved by older agents.
+const invitationApprovalSchema = z.preprocess((input) => {
+  if (
+    input &&
+    typeof input === "object" &&
+    Object.hasOwn(input, "shopSourceUrl")
+  ) {
+    return Object.fromEntries(
+      Object.entries(input).filter(([key]) => key !== "shopSourceUrl")
+    )
+  }
+  return input
+}, z.strictObject(invitationApprovalShape))
 
 type InvitationApproval = z.infer<typeof invitationApprovalSchema>
 
-export { invitationApprovalSchema, type InvitationApproval }
+export {
+  invitationApprovalSchema,
+  invitationApprovalShape,
+  type InvitationApproval,
+}

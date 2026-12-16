@@ -154,17 +154,15 @@ async function createContentForInvitation(
   invitationId: string,
   input: ContentInputDto
 ) {
-  const existingContent = await getContentByInvitation(invitationId)
-
-  if (existingContent) {
-    return updateContent(existingContent.id, input)
-  }
-
   const [content] = await db
     .insert(contents)
     .values({
       ...input,
       invitationId,
+    })
+    .onConflictDoUpdate({
+      target: contents.invitationId,
+      set: { ...input, updatedAt: new Date() },
     })
     .returning()
 
@@ -203,13 +201,15 @@ async function ensureContentForInvitation(invitationId: string) {
       tags: [],
       title: "",
     })
+    .onConflictDoNothing({ target: contents.invitationId })
     .returning()
 
-  if (!content) {
+  const savedContent = content ?? (await getContentByInvitation(invitationId))
+  if (!savedContent) {
     throw new Error("Failed to prepare content.")
   }
 
-  return content
+  return savedContent
 }
 
 async function getAssistantSettings() {

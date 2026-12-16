@@ -5,11 +5,11 @@ import {
   Bot,
   ChevronsLeft,
   ChevronsRight,
-  FileText,
   LayoutDashboard,
   LogOut,
   Menu,
   Moon,
+  Settings,
   Store,
   Sun,
   UserRound,
@@ -44,14 +44,14 @@ const navItems = [
     label: "Joiners",
   },
   {
-    href: "/content",
-    icon: FileText,
-    label: "Content",
-  },
-  {
     href: "/agent",
     icon: Bot,
     label: "Agent",
+  },
+  {
+    href: "/settings",
+    icon: Settings,
+    label: "Settings",
   },
 ] as const
 

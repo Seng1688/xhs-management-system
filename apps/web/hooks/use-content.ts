@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ensureContentForInvitation,
   getAssistantSettings,
+  getContentForInvitation,
   getContentInvitations,
   saveContentForInvitation,
   sendContentAiMessage,
@@ -15,6 +16,8 @@ import {
 import { useToast } from "@workspace/ui/components/toast"
 
 const contentInvitationsQueryKey = ["content-invitations"] as const
+const invitationContentQueryKey = (id: string) =>
+  ["invitation-content", id] as const
 const assistantSettingsQueryKey = ["content-assistant-settings"] as const
 
 function useContentInvitations() {
@@ -24,11 +27,20 @@ function useContentInvitations() {
   })
 }
 
+function useInvitationContent(invitationId: string, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryFn: ({ signal }) => getContentForInvitation(invitationId, signal),
+    queryKey: invitationContentQueryKey(invitationId),
+  })
+}
+
 function useEnsureContentMutation() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (invitationId: string) => ensureContentForInvitation(invitationId),
+    mutationFn: (invitationId: string) =>
+      ensureContentForInvitation(invitationId),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: contentInvitationsQueryKey,
@@ -49,8 +61,11 @@ function useSaveContentForInvitationMutation() {
       input: ContentInput
       invitationId: string
     }) => saveContentForInvitation(invitationId, input),
-    onSuccess: () => {
+    onSuccess: ({ content }) => {
       toast({ title: "Content saved", variant: "success" })
+      void queryClient.invalidateQueries({
+        queryKey: invitationContentQueryKey(content.invitationId),
+      })
       void queryClient.invalidateQueries({
         queryKey: contentInvitationsQueryKey,
       })
@@ -70,8 +85,11 @@ function useUpdateContentMutation() {
       contentId: string
       input: ContentInput
     }) => updateContent(contentId, input),
-    onSuccess: () => {
+    onSuccess: ({ content }) => {
       toast({ title: "Content saved", variant: "success" })
+      void queryClient.invalidateQueries({
+        queryKey: invitationContentQueryKey(content.invitationId),
+      })
       void queryClient.invalidateQueries({
         queryKey: contentInvitationsQueryKey,
       })
@@ -140,6 +158,7 @@ export {
   useAssistantSettings,
   useContentInvitations,
   useEnsureContentMutation,
+  useInvitationContent,
   useSaveContentForInvitationMutation,
   useSendContentAiMessageMutation,
   useStartContentAiSessionMutation,

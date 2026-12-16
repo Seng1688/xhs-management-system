@@ -21,7 +21,6 @@ test("a Mastra proposal with null optional fields can be shown for approval", ()
     contactNumber: null,
     joinerIds: null,
     rawTextBackup: null,
-    shopSourceUrl: "https://example.test/cedar-cafe",
   })
 
   assert.equal(parsed.address, "1 Example Road")
@@ -29,18 +28,14 @@ test("a Mastra proposal with null optional fields can be shown for approval", ()
   assert.equal(parsed.contactNumber, undefined)
   assert.equal(parsed.joinerIds, undefined)
   assert.equal(parsed.rawTextBackup, undefined)
-  assert.equal(parsed.shopSourceUrl, "https://example.test/cedar-cafe")
 })
 
-test("the shop source can be omitted and must use HTTP or HTTPS when supplied", () => {
-  assert.equal(invitationApprovalSchema.parse(invitation).shopSourceUrl, undefined)
-  assert.equal(
-    invitationApprovalSchema.safeParse({
-      ...invitation,
-      shopSourceUrl: "file:///tmp/shop",
-    }).success,
-    false
-  )
+test("older pending approvals discard the retired source field", () => {
+  const parsed = invitationApprovalSchema.parse({
+    ...invitation,
+    shopSourceUrl: "https://example.test/cedar-cafe",
+  })
+  assert.deepEqual(parsed, invitationApprovalSchema.parse(invitation))
 })
 
 test("approval validation still rejects null required fields and invalid joiner IDs", () => {

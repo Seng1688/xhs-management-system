@@ -1,9 +1,8 @@
 "use client"
 
-import { RotateCcw, Save, Send, X } from "lucide-react"
+import { Save, Send } from "lucide-react"
 import * as React from "react"
 
-import { useEscapeKey } from "@/hooks/use-escape-key"
 import type {
   ContentAiMessage,
   ContentAiSession,
@@ -11,107 +10,79 @@ import type {
 } from "@/lib/content"
 import { Button } from "@workspace/ui/components/button"
 
-type ContentAiChatModalProps = {
+type ContentAiChatProps = {
+  isSaving: boolean
   isSending: boolean
   session: ContentAiSession
-  shopName: string
-  onClose: () => void
-  onFreshSession: () => void
   onSave: (input: ContentInput) => void
-  onSend: (message: string) => void
+  onSend: (message: string) => Promise<boolean>
 }
 
-function ContentAiChatModal({
+function ContentAiChat({
+  isSaving,
   isSending,
-  onClose,
-  onFreshSession,
   onSave,
   onSend,
   session,
-  shopName,
-}: ContentAiChatModalProps) {
+}: ContentAiChatProps) {
   const [message, setMessage] = React.useState("")
+  const busy = isSending || isSaving
 
-  useEscapeKey(onClose, !isSending)
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (!message.trim()) {
+    if (busy || !message.trim()) {
       return
     }
 
-    onSend(message.trim())
-    setMessage("")
+    if (await onSend(message.trim())) setMessage("")
   }
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-foreground/40 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl">
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-4 py-3">
-          <div>
-            <h2 className="font-heading text-lg font-semibold">AI session</h2>
-            <p className="text-sm text-muted-foreground">{shopName}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              disabled={isSending}
-              type="button"
-              variant="outline"
-              onClick={onFreshSession}
-            >
-              <RotateCcw aria-hidden="true" />
-              Fresh session
-            </Button>
-            <Button
-              aria-label="Close AI session"
-              disabled={isSending}
-              size="icon-sm"
-              type="button"
-              variant="ghost"
-              onClick={onClose}
-            >
-              <X aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
-
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-          {session.messages.map((item) => (
-            <ContentAiBubble
-              key={item.id}
-              message={item}
-              onSave={onSave}
-            />
-          ))}
-        </div>
-
-        <form
-          className="flex shrink-0 flex-col gap-3 border-t border-border p-4"
-          onSubmit={handleSubmit}
-        >
-          <textarea
-            className="min-h-24 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-            placeholder="Ask AI to refine the draft..."
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
+    <>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        {session.messages.map((item) => (
+          <ContentAiBubble
+            key={item.id}
+            disabled={busy}
+            isSaving={isSaving}
+            message={item}
+            onSave={onSave}
           />
-          <div className="flex justify-end">
-            <Button disabled={isSending || !message.trim()} type="submit">
-              <Send aria-hidden="true" />
-              {isSending ? "Sending..." : "Send"}
-            </Button>
-          </div>
-        </form>
+        ))}
       </div>
-    </div>
+
+      <form
+        className="flex shrink-0 flex-col gap-3 border-t border-border p-4"
+        onSubmit={handleSubmit}
+      >
+        <textarea
+          aria-label="Refinement message"
+          className="min-h-24 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          disabled={busy}
+          placeholder="Ask AI to refine the draft..."
+          value={message}
+          onChange={(event) => setMessage(event.target.value)}
+        />
+        <div className="flex justify-end">
+          <Button disabled={busy || !message.trim()} type="submit">
+            <Send aria-hidden="true" />
+            {isSending ? "Sending..." : "Send"}
+          </Button>
+        </div>
+      </form>
+    </>
   )
 }
 
 function ContentAiBubble({
+  disabled,
+  isSaving,
   message,
   onSave,
 }: {
+  disabled: boolean
+  isSaving: boolean
   message: ContentAiMessage
   onSave: (input: ContentInput) => void
 }) {
@@ -135,21 +106,21 @@ function ContentAiBubble({
       {canSave ? (
         <div className="space-y-3">
           <div>
-            <p className="text-xs font-medium uppercase text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground uppercase">
               Title
             </p>
             <p className="font-medium">{message.generatedTitle}</p>
           </div>
 
           <div>
-            <p className="text-xs font-medium uppercase text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground uppercase">
               Content
             </p>
             <p className="whitespace-pre-wrap">{message.generatedBody}</p>
           </div>
 
           <div>
-            <p className="text-xs font-medium uppercase text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground uppercase">
               Tags
             </p>
             <p className="break-words">{message.generatedTags?.join(" ")}</p>
@@ -161,7 +132,7 @@ function ContentAiBubble({
 
       {changes.length ? (
         <div className="rounded-md border border-primary/20 bg-primary/5 p-3">
-          <p className="mb-2 text-xs font-medium uppercase text-primary">
+          <p className="mb-2 text-xs font-medium text-primary uppercase">
             Changes
           </p>
           <div className="grid gap-3 md:grid-cols-3">
@@ -179,6 +150,7 @@ function ContentAiBubble({
       {canSave ? (
         <div className="flex justify-end">
           <Button
+            disabled={disabled}
             type="button"
             onClick={() =>
               onSave({
@@ -189,7 +161,7 @@ function ContentAiBubble({
             }
           >
             <Save aria-hidden="true" />
-            Save changes
+            {isSaving ? "Saving..." : "Save changes"}
           </Button>
         </div>
       ) : null}
@@ -222,4 +194,4 @@ function getChangeGroups(message: ContentAiMessage) {
   ].filter((change) => change.items.length > 0)
 }
 
-export { ContentAiChatModal }
+export { ContentAiChat }

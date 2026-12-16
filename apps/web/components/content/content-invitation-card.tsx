@@ -1,6 +1,6 @@
 "use client"
 
-import { Bot, CalendarClock, Edit3 } from "lucide-react"
+import { CalendarClock, Edit3 } from "lucide-react"
 
 import { getInvitationStatusClassName } from "@/lib/invitation-status-styles"
 import type { ContentInvitationItem } from "@/lib/content"
@@ -9,15 +9,10 @@ import { cn } from "@workspace/ui/lib/utils"
 
 type ContentInvitationCardProps = {
   item: ContentInvitationItem
-  onAiGenerate: (item: ContentInvitationItem) => void
   onEdit: (item: ContentInvitationItem) => void
 }
 
-function ContentInvitationCard({
-  item,
-  onAiGenerate,
-  onEdit,
-}: ContentInvitationCardProps) {
+function ContentInvitationCard({ item, onEdit }: ContentInvitationCardProps) {
   const hasContent = Boolean(
     item.content?.title || item.content?.body || item.content?.tags.length
   )
@@ -32,7 +27,7 @@ function ContentInvitationCard({
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="min-w-0 max-w-full truncate font-heading text-lg font-semibold">
+            <h2 className="max-w-full min-w-0 truncate font-heading text-lg font-semibold">
               {item.invitation.shopName}
             </h2>
             <span
@@ -63,25 +58,10 @@ function ContentInvitationCard({
           ) : null}
         </div>
 
-        <div className="grid w-full min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 md:flex md:w-auto md:shrink-0">
-          <Button
-            className="w-full md:w-auto"
-            type="button"
-            variant="outline"
-            onClick={() => onEdit(item)}
-          >
-            <Edit3 aria-hidden="true" />
-            Edit
-          </Button>
-          <Button
-            className="w-full md:w-auto"
-            type="button"
-            onClick={() => onAiGenerate(item)}
-          >
-            <Bot aria-hidden="true" />
-            AI Generate
-          </Button>
-        </div>
+        <Button type="button" variant="outline" onClick={() => onEdit(item)}>
+          <Edit3 aria-hidden="true" />
+          Edit
+        </Button>
       </div>
     </div>
   )

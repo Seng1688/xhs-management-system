@@ -8,13 +8,13 @@ import {
   JoinerConflictError,
   createJoiner,
   deleteJoiner,
-  listJoiners,
+  listJoinersWithAgentDefaults,
   updateJoiner,
 } from "./joiners.service.js"
 
 const listJoinersController: RequestHandler = async (_req, res, next) => {
   try {
-    res.json({ joiners: await listJoiners() })
+    res.json(await listJoinersWithAgentDefaults())
   } catch (error) {
     next(error)
   }

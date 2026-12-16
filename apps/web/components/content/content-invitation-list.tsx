@@ -8,14 +8,12 @@ import * as React from "react"
 type ContentInvitationListProps = {
   isLoading: boolean
   items: ContentInvitationItem[]
-  onAiGenerate: (item: ContentInvitationItem) => void
   onEdit: (item: ContentInvitationItem) => void
 }
 
 function ContentInvitationList({
   isLoading,
   items,
-  onAiGenerate,
   onEdit,
 }: ContentInvitationListProps) {
   const [page, setPage] = React.useState(1)
@@ -55,7 +53,6 @@ function ContentInvitationList({
           <ContentInvitationCard
             key={item.invitation.id}
             item={item}
-            onAiGenerate={onAiGenerate}
             onEdit={onEdit}
           />
         ))}

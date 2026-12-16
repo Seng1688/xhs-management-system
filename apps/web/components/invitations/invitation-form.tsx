@@ -1,18 +1,16 @@
 "use client"
 
-import { Save, Search, Sparkles } from "lucide-react"
+import { Save, Sparkles } from "lucide-react"
 import * as React from "react"
 
 import { AiGenerateModal } from "@/components/invitations/ai-generate-modal"
-import { ShopCandidateModal } from "@/components/invitations/shop-candidate-modal"
-import { ShopSearchModal } from "@/components/invitations/shop-search-modal"
 import { useAiInvitationAnalysisMutation } from "@/hooks/use-ai-invitation-analysis"
 import {
   useCreateInvitationMutation,
   useUpdateInvitationMutation,
 } from "@/hooks/use-invitations"
 import { useJoiners } from "@/hooks/use-joiners"
-import type { AiInvitationDraft, ShopCandidate, ShopEnrichment } from "@/lib/ai"
+import type { AiInvitationDraft } from "@/lib/ai"
 import { getInvitationStatusClassName } from "@/lib/invitation-status-styles"
 import {
   contactRoles,
@@ -31,7 +29,7 @@ import { Button } from "@workspace/ui/components/button"
 type InvitationFormProps = {
   initialVisitDatetime?: string
   invitation: Invitation | null
-  onSaved: () => void
+  onSaved: (invitation: Invitation) => void
 }
 
 type FormState = {
@@ -49,8 +47,6 @@ type FormState = {
   visitDatetime: string
   visitType: VisitType
 }
-
-type ConfidenceSource = "AI" | "n8n"
 
 const emptyForm: FormState = {
   aiAnalysisSessionId: "",
@@ -96,15 +92,7 @@ function InvitationForm({
   const aiCloseTimeoutRef = React.useRef<number | null>(null)
   const [isAiModalOpen, setIsAiModalOpen] = React.useState(false)
   const [isAiProgressComplete, setIsAiProgressComplete] = React.useState(false)
-  const [shopEnrichment, setShopEnrichment] =
-    React.useState<ShopEnrichment | null>(null)
-  const [shopCandidates, setShopCandidates] = React.useState<ShopCandidate[]>([])
-  const [isShopCandidateOpen, setIsShopCandidateOpen] = React.useState(false)
-  const [isShopSearchOpen, setIsShopSearchOpen] = React.useState(false)
   const [aiConfidence, setAiConfidence] = React.useState<Record<string, number>>({})
-  const [confidenceSources, setConfidenceSources] = React.useState<
-    Record<string, ConfidenceSource>
-  >({})
 
   const isSaving = createMutation.isPending || updateMutation.isPending
   const joiners = React.useMemo(
@@ -156,16 +144,17 @@ function InvitationForm({
           input,
         },
         {
-          onSuccess: onSaved,
+          onSuccess: ({ invitation: savedInvitation }) =>
+            onSaved(savedInvitation),
         }
       )
       return
     }
 
     createMutation.mutate(input, {
-      onSuccess: () => {
+      onSuccess: ({ invitation: savedInvitation }) => {
         setForm(emptyForm)
-        onSaved()
+        onSaved(savedInvitation)
       },
     })
   }
@@ -179,7 +168,6 @@ function InvitationForm({
   }) {
     clearAiCloseTimeout()
     setIsAiProgressComplete(false)
-    setShopEnrichment(null)
 
     aiMutation.mutate(
       {
@@ -197,14 +185,10 @@ function InvitationForm({
             rawTextBackup: rawText,
           }))
           setAiConfidence(result.confidence)
-          setConfidenceSources(getAiConfidenceSources(result.confidence))
           setIsAiProgressComplete(true)
-          setShopEnrichment(result.shopEnrichment)
-          setShopCandidates(result.shopCandidates)
           aiCloseTimeoutRef.current = window.setTimeout(() => {
             setIsAiModalOpen(false)
             setIsAiProgressComplete(false)
-            setIsShopCandidateOpen(result.shopCandidates.length > 0)
             aiCloseTimeoutRef.current = null
           }, 900)
         },
@@ -225,7 +209,6 @@ function InvitationForm({
             onClick={() => {
               clearAiCloseTimeout()
               setIsAiProgressComplete(false)
-              setShopEnrichment(null)
               setIsAiModalOpen(true)
             }}
           >
@@ -236,35 +219,17 @@ function InvitationForm({
       ) : null}
 
       <div className="grid gap-4">
-        <div className="grid gap-2 text-sm font-medium">
-          <FieldLabel
-            confidence={aiConfidence.shopName}
-            confidenceSource={confidenceSources.shopName}
-            label="Shop name"
+        <Field confidence={aiConfidence.shopName} label="Shop name" required>
+          <input
+            className={getInputClassName(aiConfidence.shopName)}
             required
+            value={form.shopName}
+            onChange={(event) => updateField("shopName", event.target.value)}
           />
-          <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-            <input
-              className={getInputClassName(aiConfidence.shopName)}
-              required
-              value={form.shopName}
-              onChange={(event) => updateField("shopName", event.target.value)}
-            />
-            <Button
-              disabled={form.shopName.trim().length < 2}
-              type="button"
-              variant="outline"
-              onClick={() => setIsShopSearchOpen(true)}
-            >
-              <Search aria-hidden="true" />
-              Search details
-            </Button>
-          </div>
-        </div>
+        </Field>
 
         <Field
           confidence={aiConfidence.address}
-          confidenceSource={confidenceSources.address}
           label="Address"
         >
           <input
@@ -440,7 +405,6 @@ function InvitationForm({
           isComplete={isAiProgressComplete}
           isGenerating={aiMutation.isPending}
           rawText={form.rawTextBackup}
-          shopEnrichment={shopEnrichment}
           onClose={() => {
             clearAiCloseTimeout()
             setIsAiModalOpen(false)
@@ -450,46 +414,6 @@ function InvitationForm({
         />
       ) : null}
 
-      {isShopSearchOpen ? (
-        <ShopSearchModal
-          initialNear={form.address}
-          initialQuery={form.shopName}
-          onClose={() => setIsShopSearchOpen(false)}
-          onSelect={(result) => {
-            setForm((current) => ({
-              ...current,
-              address: result.address,
-              shopName: result.name,
-            }))
-            setIsShopSearchOpen(false)
-          }}
-        />
-      ) : null}
-
-      {isShopCandidateOpen && shopCandidates.length > 0 ? (
-        <ShopCandidateModal
-          candidates={shopCandidates}
-          onClose={() => setIsShopCandidateOpen(false)}
-          onSelect={(candidate) => {
-            setForm((current) => ({
-              ...current,
-              address: candidate.address,
-              shopName: candidate.name,
-            }))
-            setAiConfidence((current) => ({
-              ...current,
-              address: getShopCandidateConfidence(candidate),
-              shopName: getShopCandidateConfidence(candidate),
-            }))
-            setConfidenceSources((current) => ({
-              ...current,
-              address: "n8n",
-              shopName: "n8n",
-            }))
-            setIsShopCandidateOpen(false)
-          }}
-        />
-      ) : null}
     </form>
   )
 }
@@ -497,13 +421,11 @@ function InvitationForm({
 function Field({
   children,
   confidence,
-  confidenceSource = "AI",
   label,
   required,
 }: {
   children: React.ReactNode
   confidence?: number
-  confidenceSource?: ConfidenceSource
   label: string
   required?: boolean
 }) {
@@ -511,7 +433,6 @@ function Field({
     <label className="grid gap-2 text-sm font-medium">
       <FieldLabel
         confidence={confidence}
-        confidenceSource={confidenceSource}
         label={label}
         required={required}
       />
@@ -522,12 +443,10 @@ function Field({
 
 function FieldLabel({
   confidence,
-  confidenceSource = "AI",
   label,
   required,
 }: {
   confidence?: number
-  confidenceSource?: ConfidenceSource
   label: string
   required?: boolean
 }) {
@@ -539,7 +458,7 @@ function FieldLabel({
       </span>
       {confidence !== undefined ? (
         <span className={getConfidenceClassName(confidence)}>
-          {confidenceSource} {getConfidenceLabel(confidence)}
+          AI {getConfidenceLabel(confidence)}
         </span>
       ) : null}
     </span>
@@ -615,20 +534,6 @@ function getUniqueJoinerIdsForNames(names: string[], joiners: Joiner[]) {
   }
 
   return Array.from(new Set(ids))
-}
-
-function getAiConfidenceSources(confidence: Record<string, number>) {
-  return Object.fromEntries(
-    Object.keys(confidence).map((field) => [field, "AI"])
-  ) as Record<string, ConfidenceSource>
-}
-
-function getShopCandidateConfidence(candidate: ShopCandidate) {
-  if (candidate.confidence === null) {
-    return 1
-  }
-
-  return Math.max(0, Math.min(candidate.confidence, 1))
 }
 
 function stringValue(value: unknown) {

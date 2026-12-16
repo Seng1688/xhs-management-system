@@ -68,7 +68,7 @@ function JoinerFormModal({
               {joiner ? "Edit joiner" : "Add joiner"}
             </h2>
             <p className="text-sm text-muted-foreground">
-              Email is the unique identity used for reminders.
+              Each joiner needs a unique email address.
             </p>
           </div>
           <Button
@@ -114,26 +114,6 @@ function JoinerFormModal({
             />
           </label>
 
-          <label className="flex items-start gap-3 rounded-md border border-border bg-muted/40 p-3 text-sm">
-            <input
-              checked={form.sendEmail}
-              className="mt-0.5 size-4 accent-primary"
-              type="checkbox"
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  sendEmail: event.target.checked,
-                }))
-              }
-            />
-            <span className="space-y-1">
-              <span className="block font-medium">Send reminder emails</span>
-              <span className="block text-xs text-muted-foreground">
-                When off, this joiner will not receive visit reminder emails.
-              </span>
-            </span>
-          </label>
-
           {error ? (
             <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {error.message}
@@ -155,14 +135,12 @@ function JoinerFormModal({
 const emptyForm: JoinerInput = {
   email: "",
   name: "",
-  sendEmail: true,
 }
 
 function formFromJoiner(joiner: Joiner): JoinerInput {
   return {
     email: joiner.email,
     name: joiner.name,
-    sendEmail: joiner.sendEmail,
   }
 }
 

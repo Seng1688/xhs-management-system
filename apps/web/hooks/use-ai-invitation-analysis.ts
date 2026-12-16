@@ -2,7 +2,6 @@ import { useMutation } from "@tanstack/react-query"
 
 import {
   analyzeInvitation,
-  generateVisitPrepBriefing,
   type AnalyzeInvitationRequest,
 } from "@/lib/ai"
 import { useToast } from "@workspace/ui/components/toast"
@@ -21,10 +20,4 @@ function useAiInvitationAnalysisMutation() {
   })
 }
 
-function useVisitPrepBriefingMutation() {
-  return useMutation({
-    mutationFn: (invitationId: string) => generateVisitPrepBriefing(invitationId),
-  })
-}
-
-export { useAiInvitationAnalysisMutation, useVisitPrepBriefingMutation }
+export { useAiInvitationAnalysisMutation }

@@ -175,7 +175,7 @@ function InvitationsPage({ initialView = "list" }: InvitationsPageProps) {
         invitation={formMode === "edit" ? editingInvitation : null}
         isOpen={formMode !== "closed"}
         onCancel={closeForm}
-        onSaved={closeForm}
+        onSaved={formMode === "edit" ? setEditingInvitation : closeForm}
       />
     </main>
   )

@@ -10,15 +10,8 @@
     "CORS_ORIGIN",
     "DATABASE_URL",
     "MASTRA_BASE_URL",
-    "N8N_SHOP_SEARCH_TOKEN",
-    "N8N_SHOP_SEARCH_TIMEOUT_MS",
-    "N8N_AUTH",
-    "N8N_WEBHOOK_URL",
     "NODE_ENV",
-    "PORT",
-    "SHOP_SEARCH_ACCEPT_LANGUAGE",
-    "SHOP_SEARCH_COUNTRY_CODES",
-    "SHOP_SEARCH_USER_AGENT"
+    "PORT"
   ],
   "tasks": {
     "build": {
