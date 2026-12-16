@@ -11,6 +11,7 @@ type AgentMessage = {
   id: string
   role: "user" | "assistant"
   text: string
+  elapsedMs?: number
 }
 
 export const invitationFields = {
@@ -90,6 +91,7 @@ export async function streamAgent(
   signal: AbortSignal,
   onEvent: (event: AgentEvent) => void
 ) {
+  const startedAt = performance.now()
   const response = await fetch(`/api/agent/${path}`, postJson(body, signal))
   await checkResponse(response)
   if (!response.body) throw new Error("The assistant did not return a stream.")
@@ -114,7 +116,7 @@ export async function streamAgent(
 
         const event = JSON.parse(frame.slice(6)) as AgentEvent
         if (event.type === "error") throw new Error(event.message)
-        if (event.type === "done") return
+        if (event.type === "done") return performance.now() - startedAt
         onEvent(event)
       }
     }

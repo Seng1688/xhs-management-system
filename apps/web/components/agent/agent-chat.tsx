@@ -1,19 +1,25 @@
 "use client"
 
 import {
-  Bot,
   Check,
   ChevronDown,
   Clipboard,
   Maximize2,
+  Mic,
   RotateCcw,
   Send,
+  Square,
   Wrench,
   X,
 } from "lucide-react"
+import Image from "next/image"
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import Markdown from "react-markdown"
 
+import {
+  useSpeechDictation,
+  type DictationLanguage,
+} from "@/hooks/use-speech-dictation"
 import {
   invitationFields,
   loadChat,
@@ -28,10 +34,12 @@ import { Button } from "@workspace/ui/components/button"
 import { useToast } from "@workspace/ui/components/toast"
 import { cn } from "@workspace/ui/lib/utils"
 
+import bearAvatar from "./assistant-bear.webp"
+
 const emptyChat: ChatState = { messages: [], approvals: [] }
 const messageLimit = 8000
 const bubbleStyles =
-  "max-w-[60%] min-w-0 rounded-xl px-4 py-3 text-sm leading-relaxed [overflow-wrap:anywhere]"
+  "rounded-xl px-4 py-3 text-sm leading-relaxed [overflow-wrap:anywhere]"
 type Work = "loading" | "chat" | "approve" | "decline" | "refresh"
 type InvitationResult = Extract<
   AgentEvent,
@@ -45,9 +53,21 @@ function AgentChat() {
   const [work, setWork] = useState<Work | null>("loading")
   const [error, setError] = useState("")
   const [result, setResult] = useState<InvitationResult | null>(null)
+  const [elapsedWithoutReply, setElapsedWithoutReply] = useState<number | null>(
+    null
+  )
   const request = useRef<AbortController | null>(null)
   const transcript = useRef<HTMLDivElement>(null)
   const expandedComposer = useRef<HTMLDialogElement>(null)
+  const dictation = useSpeechDictation((text, language) => {
+    setDraft((current) => {
+      const needsSpace =
+        current &&
+        !/\s$/.test(current) &&
+        (language === "en-US" || /[a-z\d]$/i.test(current))
+      return `${current}${needsSpace ? " " : ""}${text}`.slice(0, messageLimit)
+    })
+  })
 
   async function copyMessage(text: string) {
     try {
@@ -81,7 +101,7 @@ function AgentChat() {
   useEffect(() => {
     const pane = transcript.current
     if (pane) pane.scrollTop = pane.scrollHeight
-  }, [chat, result, work])
+  }, [chat, elapsedWithoutReply, result, work])
 
   async function run(
     action: Work,
@@ -112,7 +132,8 @@ function AgentChat() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const message = draft.trim()
-    if (!message || work || error || chat.approvals.length) return
+    if (!message || work || error || chat.approvals.length || dictation.active)
+      return
     await run("chat", async (signal) => {
       expandedComposer.current?.close()
       setDraft("")
@@ -124,7 +145,7 @@ function AgentChat() {
           { id: crypto.randomUUID(), role: "user", text: message },
         ],
       }))
-      await streamAgent("chat", { message }, signal, streamEvents())
+      await streamResponse("chat", { message }, signal)
     })
   }
 
@@ -135,12 +156,10 @@ function AgentChat() {
     if (work || error) return
     await run(decision, async (signal) => {
       setResult(null)
-      const onEvent = streamEvents()
-      await streamAgent(
+      await streamResponse(
         "approval",
         { runId: approval.runId, toolCallId: approval.toolCallId, decision },
-        signal,
-        onEvent
+        signal
       )
       setChat((current) => ({
         ...current,
@@ -153,11 +172,20 @@ function AgentChat() {
     })
   }
 
-  function streamEvents() {
+  async function streamResponse(
+    path: Parameters<typeof streamAgent>[0],
+    body: Parameters<typeof streamAgent>[1],
+    signal: AbortSignal
+  ) {
     let replyId = crypto.randomUUID()
-    return (event: AgentEvent) => {
+    let lastReplyId: string | undefined
+    setElapsedWithoutReply(null)
+
+    function onEvent(event: AgentEvent) {
       if (event.type === "text") {
+        if (!event.text) return
         const id = replyId
+        lastReplyId = id
         setChat((current) => {
           const last = current.messages.at(-1)
           return {
@@ -206,6 +234,22 @@ function AgentChat() {
         setResult(event.result)
       }
     }
+
+    const elapsedMs = await streamAgent(path, body, signal, onEvent)
+    if (signal.aborted) return
+
+    if (lastReplyId) {
+      setChat((current) => ({
+        ...current,
+        messages: current.messages.map((message) =>
+          message.role === "assistant" && message.id === lastReplyId
+            ? { ...message, elapsedMs }
+            : message
+        ),
+      }))
+    } else {
+      setElapsedWithoutReply(elapsedMs)
+    }
   }
 
   const busy = work !== null
@@ -213,7 +257,8 @@ function AgentChat() {
     work === "chat" || work === "approve" || work === "decline"
   const waitingForApproval = chat.approvals.length > 0
   const composerDisabled = busy || waitingForApproval || !!error
-  const canSend = !composerDisabled && !!draft.trim()
+  const canSend = !composerDisabled && !dictation.active && !!draft.trim()
+  const dictationDisabled = composerDisabled || draft.length >= messageLimit
   const workingLabel = {
     loading: "Loading chat…",
     chat: "Assistant is responding…",
@@ -229,9 +274,7 @@ function AgentChat() {
     >
       <header className="flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Bot className="size-5" aria-hidden="true" />
-          </div>
+          <AssistantAvatar className="size-10" />
           <h1
             id="agent-heading"
             className="truncate font-heading text-lg font-semibold"
@@ -242,13 +285,14 @@ function AgentChat() {
         <Button
           variant="outline"
           size="sm"
-          disabled={busy}
+          disabled={busy || dictation.active}
           aria-label="Refresh session"
           onClick={() =>
             void run("refresh", async (signal) => {
               setChat(await refreshSession(signal))
               setDraft("")
               setResult(null)
+              setElapsedWithoutReply(null)
             })
           }
         >
@@ -269,7 +313,7 @@ function AgentChat() {
         work === null &&
         !error ? (
           <div className="grid min-h-full content-center justify-items-center gap-2 text-center">
-            <Bot className="size-8 text-muted-foreground" aria-hidden="true" />
+            <AssistantAvatar className="size-12" />
             <p className="font-medium">Start a conversation</p>
             <p className="max-w-sm text-sm text-muted-foreground">
               Ask a question or describe the invitation you’d like to create.
@@ -289,19 +333,9 @@ function AgentChat() {
                   message.role === "user" && "justify-end"
                 )}
               >
-                {message.role === "user" ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="shrink-0 self-center text-muted-foreground"
-                      aria-label="Copy message"
-                      title="Copy message"
-                      onClick={() => void copyMessage(message.text)}
-                    >
-                      <Clipboard aria-hidden="true" />
-                    </Button>
+                {message.role === "assistant" ? <AssistantAvatar /> : null}
+                <div className="max-w-[60%] min-w-0">
+                  {message.role === "user" ? (
                     <div
                       className={cn(
                         bubbleStyles,
@@ -310,10 +344,7 @@ function AgentChat() {
                     >
                       {message.text}
                     </div>
-                  </>
-                ) : (
-                  <>
-                    <AssistantAvatar />
+                  ) : (
                     <div
                       className={cn(
                         bubbleStyles,
@@ -324,8 +355,29 @@ function AgentChat() {
                         {message.text}
                       </Markdown>
                     </div>
-                  </>
-                )}
+                  )}
+                  <footer
+                    className={cn(
+                      "mt-0.5 flex items-center gap-1",
+                      message.role === "user" && "justify-end"
+                    )}
+                  >
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="text-muted-foreground"
+                      aria-label="Copy message"
+                      title="Copy message"
+                      onClick={() => void copyMessage(message.text)}
+                    >
+                      <Clipboard aria-hidden="true" />
+                    </Button>
+                    {message.elapsedMs !== undefined ? (
+                      <ElapsedTime elapsedMs={message.elapsedMs} />
+                    ) : null}
+                  </footer>
+                </div>
               </article>
             )
           )}
@@ -347,8 +399,13 @@ function AgentChat() {
                 : result.message}
             </p>
           ) : null}
+          {elapsedWithoutReply !== null ? (
+            <div className="ml-10">
+              <ElapsedTime elapsedMs={elapsedWithoutReply} />
+            </div>
+          ) : null}
           {assistantWorking && !(work === "chat" && waitingForApproval) ? (
-            <div aria-hidden="true" className="flex items-start gap-2">
+            <div aria-hidden="true" className="flex items-center gap-2">
               <AssistantAvatar />
               <span
                 className={cn(
@@ -358,6 +415,7 @@ function AgentChat() {
               >
                 ...
               </span>
+              <ResponseTimer />
             </div>
           ) : null}
         </div>
@@ -374,9 +432,10 @@ function AgentChat() {
               variant="outline"
               size="sm"
               onClick={() =>
-                void run("loading", async (signal) =>
+                void run("loading", async (signal) => {
                   setChat(await loadChat(signal))
-                )
+                  setElapsedWithoutReply(null)
+                })
               }
             >
               Reload chat
@@ -396,48 +455,55 @@ function AgentChat() {
               ? "Approve or decline the invitation to continue."
               : ""}
         </p>
-        <div className="flex items-end gap-2">
-          <textarea
-            aria-label="Message"
-            rows={2}
-            maxLength={messageLimit}
-            value={draft}
-            placeholder="Message XHS Assistant…"
-            disabled={composerDisabled}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (
-                event.key === "Enter" &&
-                !event.shiftKey &&
-                !event.nativeEvent.isComposing
-              ) {
-                event.preventDefault()
-                event.currentTarget.form?.requestSubmit()
-              }
-            }}
-            className="min-h-14 w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        <textarea
+          aria-label="Message"
+          rows={2}
+          maxLength={messageLimit}
+          value={draft}
+          placeholder="Message XHS Assistant…"
+          disabled={composerDisabled}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault()
+              event.currentTarget.form?.requestSubmit()
+            }
+          }}
+          className="block min-h-14 w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <DictationControls
+            dictation={dictation}
+            disabled={dictationDisabled}
           />
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            aria-label="Expand message editor"
-            aria-haspopup="dialog"
-            title="Expand message editor"
-            disabled={composerDisabled}
-            onClick={() => expandedComposer.current?.showModal()}
-          >
-            <Maximize2 aria-hidden="true" />
-          </Button>
-          <Button type="submit" disabled={!canSend}>
-            <Send aria-hidden="true" /> Send
-          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Expand message editor"
+              aria-haspopup="dialog"
+              title="Expand message editor"
+              disabled={composerDisabled}
+              onClick={() => expandedComposer.current?.showModal()}
+            >
+              <Maximize2 aria-hidden="true" />
+            </Button>
+            <Button type="submit" disabled={!canSend}>
+              <Send aria-hidden="true" /> Send
+            </Button>
+          </div>
         </div>
       </form>
 
       <dialog
         ref={expandedComposer}
         aria-labelledby="expanded-message-heading"
+        onClose={dictation.stop}
         className="fixed inset-0 m-auto h-[min(40rem,calc(100dvh-2rem))] w-[calc(100%-2rem)] max-w-3xl rounded-xl border bg-card p-0 text-card-foreground shadow-xl backdrop:bg-foreground/40"
       >
         <form
@@ -459,17 +525,23 @@ function AgentChat() {
             onChange={(event) => setDraft(event.target.value)}
             className="min-h-0 w-full flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           />
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => expandedComposer.current?.close()}
-            >
-              Done
-            </Button>
-            <Button type="submit" disabled={!canSend}>
-              <Send aria-hidden="true" /> Send
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <DictationControls
+              dictation={dictation}
+              disabled={dictationDisabled}
+            />
+            <div className="ml-auto flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => expandedComposer.current?.close()}
+              >
+                Done
+              </Button>
+              <Button type="submit" disabled={!canSend}>
+                <Send aria-hidden="true" /> Send
+              </Button>
+            </div>
           </div>
         </form>
       </dialog>
@@ -477,15 +549,110 @@ function AgentChat() {
   )
 }
 
-function AssistantAvatar() {
+const dictationStatuses = {
+  idle: "",
+  starting: "Starting microphone…",
+  listening: "Listening…",
+  stopping: "Finishing dictation…",
+}
+
+function DictationControls({
+  dictation,
+  disabled,
+}: {
+  dictation: ReturnType<typeof useSpeechDictation>
+  disabled: boolean
+}) {
+  const { active, changeLanguage, error, language, phase, start, stop } =
+    dictation
+  const label = active ? "Stop dictation" : "Start dictation"
+  const status = error || dictationStatuses[phase]
+
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant={active ? "destructive" : "outline"}
+          size="icon"
+          aria-label={label}
+          title={label}
+          disabled={phase === "stopping" || (!active && disabled)}
+          onClick={active ? stop : start}
+        >
+          {active ? (
+            <Square className="size-3 fill-current" aria-hidden="true" />
+          ) : (
+            <Mic aria-hidden="true" />
+          )}
+        </Button>
+        <select
+          aria-label="Dictation language"
+          className="h-9 rounded-lg border bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          value={language}
+          disabled={active || disabled}
+          onChange={(event) =>
+            changeLanguage(event.target.value as DictationLanguage)
+          }
+        >
+          <option value="en-US" lang="en">
+            English
+          </option>
+          <option value="zh-CN" lang="zh-CN">
+            简体中文
+          </option>
+        </select>
+      </div>
+      <p
+        role="status"
+        className={cn(
+          "order-last basis-full text-xs",
+          error ? "text-destructive" : "text-muted-foreground",
+          !status && "sr-only"
+        )}
+      >
+        {status}
+      </p>
+    </>
+  )
+}
+
+function AssistantAvatar({ className }: { className?: string }) {
+  return (
+    <Image
+      src={bearAvatar}
+      alt=""
+      width={48}
+      height={48}
+      className={cn("size-8 shrink-0 rounded-full object-cover", className)}
+    />
+  )
+}
+
+function ElapsedTime({ elapsedMs }: { elapsedMs: number }) {
   return (
     <span
-      aria-hidden="true"
-      className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"
+      className="text-xs text-muted-foreground tabular-nums"
+      title="Response time"
     >
-      <Bot className="size-4" />
+      <span className="sr-only">Response time </span>
+      {(elapsedMs / 1000).toFixed(1)}s
     </span>
   )
+}
+
+function ResponseTimer() {
+  const [elapsedMs, setElapsedMs] = useState(0)
+
+  useEffect(() => {
+    const startedAt = performance.now()
+    const timer = window.setInterval(() => {
+      setElapsedMs(performance.now() - startedAt)
+    }, 100)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  return <ElapsedTime elapsedMs={elapsedMs} />
 }
 
 const toolLabels: Record<string, string> = {
