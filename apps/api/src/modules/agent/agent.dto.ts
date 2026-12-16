@@ -28,6 +28,10 @@ const invitationApprovalSchema = z.strictObject({
     .transform((value) => value ?? undefined),
   rawTextBackup: optionalText,
   remarks: z.string(),
+  shopSourceUrl: z
+    .url({ protocol: /^https?$/ })
+    .nullish()
+    .transform((value) => value ?? undefined),
 })
 
 type InvitationApproval = z.infer<typeof invitationApprovalSchema>

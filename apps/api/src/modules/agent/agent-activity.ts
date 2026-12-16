@@ -1,7 +1,7 @@
 import { invitationApprovalSchema } from "./agent.dto.js"
 
 const invitationFields = Object.keys(invitationApprovalSchema.shape).filter(
-  (field) => field !== "rawTextBackup"
+  (field) => field !== "rawTextBackup" && field !== "shopSourceUrl"
 )
 
 const toolFields = {

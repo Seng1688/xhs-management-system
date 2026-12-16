@@ -174,6 +174,7 @@ async function readChat(resourceId: string, signal: AbortSignal) {
   )
   const history = async () => {
     const messages = new Map<string, ChatEntry>()
+    let proposalTextIds: string[] | undefined
     for (let page = 0; ; page++) {
       const response = await client.listThreadMessages(threadId, {
         agentId,
@@ -184,6 +185,7 @@ async function readChat(resourceId: string, signal: AbortSignal) {
       })
       for (const message of response.messages) {
         const { role } = message
+        if (role === "user") proposalTextIds = undefined
         for (const [index, part] of message.content.parts.entries()) {
           if (
             part.type === "text" &&
@@ -192,6 +194,7 @@ async function readChat(resourceId: string, signal: AbortSignal) {
           ) {
             const id = `${message.id}:${index}`
             messages.set(id, { id, role, text: part.text })
+            if (role === "assistant") proposalTextIds?.push(id)
           } else if (part.type === "tool-invocation") {
             const invocation = part.toolInvocation
             const { state } = invocation
@@ -207,11 +210,21 @@ async function readChat(resourceId: string, signal: AbortSignal) {
                       ? "awaiting-approval"
                       : "running"
             )
-            if (activity)
-              messages.set(activity.id, {
-                ...messages.get(activity.id),
-                ...activity,
-              })
+            if (!activity) continue
+            if (
+              activity.name === "prepareInvitation" &&
+              activity.output?.outcome === "ready_for_approval"
+            ) {
+              proposalTextIds ??= []
+            } else if (activity.name === invitationTool && proposalTextIds) {
+              // Older runs may have saved a written proposal before the approval call.
+              for (const id of proposalTextIds) messages.delete(id)
+              proposalTextIds = undefined
+            }
+            messages.set(activity.id, {
+              ...messages.get(activity.id),
+              ...activity,
+            })
           }
         }
       }
@@ -289,13 +302,18 @@ async function relayStream(response: Response, stream: AgentStream) {
 
   try {
     let reachedEnd = false
+    let proposalText: string | undefined
+    let showedApproval = false
     const emitActivity = (activity: ToolActivity | undefined) => {
       if (activity) emit({ type: "tool", activity })
     }
     await stream.processDataStream({
       onChunk: async (chunk) => {
         if (chunk.type === "text-delta") {
-          emit({ type: "text", text: chunk.payload.text })
+          if (showedApproval) return
+          if (proposalText === undefined)
+            emit({ type: "text", text: chunk.payload.text })
+          else proposalText += chunk.payload.text
         } else if (
           chunk.type === "tool-call" ||
           chunk.type === "tool-call-resumed"
@@ -311,14 +329,21 @@ async function relayStream(response: Response, stream: AgentStream) {
             type: "approval",
             approval: await approvalDetails(chunk.runId, toolCallId, args),
           })
+          showedApproval = true
           reachedEnd = true
         } else if (chunk.type === "tool-result" && !chunk.payload.preliminary) {
-          emitActivity(
-            toolActivity(
-              chunk.payload,
-              chunk.payload.isError ? "failed" : "completed"
-            )
+          const activity = toolActivity(
+            chunk.payload,
+            chunk.payload.isError ? "failed" : "completed"
           )
+          // Wait to see whether this draft gets a card before relaying any proposal text.
+          if (
+            activity?.name === "prepareInvitation" &&
+            activity.output?.outcome === "ready_for_approval"
+          ) {
+            proposalText ??= ""
+          }
+          emitActivity(activity)
           if (chunk.payload.toolName === invitationTool) {
             const parsed = invitationResultSchema.safeParse(
               chunk.payload.result
@@ -353,6 +378,8 @@ async function relayStream(response: Response, stream: AgentStream) {
       },
     })
     if (!reachedEnd) throw new Error("Mastra stream ended early")
+    if (!showedApproval && proposalText?.trim())
+      emit({ type: "text", text: proposalText })
     emit({ type: "done" })
   } catch (error) {
     console.error(

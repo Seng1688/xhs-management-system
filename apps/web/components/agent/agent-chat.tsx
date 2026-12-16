@@ -4,6 +4,8 @@ import {
   Bot,
   Check,
   ChevronDown,
+  Clipboard,
+  Maximize2,
   RotateCcw,
   Send,
   Wrench,
@@ -23,9 +25,11 @@ import {
   type ChatState,
 } from "@/lib/agent"
 import { Button } from "@workspace/ui/components/button"
+import { useToast } from "@workspace/ui/components/toast"
 import { cn } from "@workspace/ui/lib/utils"
 
 const emptyChat: ChatState = { messages: [], approvals: [] }
+const messageLimit = 8000
 const bubbleStyles =
   "max-w-[60%] min-w-0 rounded-xl px-4 py-3 text-sm leading-relaxed [overflow-wrap:anywhere]"
 type Work = "loading" | "chat" | "approve" | "decline" | "refresh"
@@ -35,6 +39,7 @@ type InvitationResult = Extract<
 >["result"]
 
 function AgentChat() {
+  const { toast } = useToast()
   const [chat, setChat] = useState<ChatState>(emptyChat)
   const [draft, setDraft] = useState("")
   const [work, setWork] = useState<Work | null>("loading")
@@ -42,6 +47,16 @@ function AgentChat() {
   const [result, setResult] = useState<InvitationResult | null>(null)
   const request = useRef<AbortController | null>(null)
   const transcript = useRef<HTMLDivElement>(null)
+  const expandedComposer = useRef<HTMLDialogElement>(null)
+
+  async function copyMessage(text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      toast({ title: "Message copied", variant: "success" })
+    } catch {
+      toast({ title: "Couldn’t copy the message", variant: "destructive" })
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -99,6 +114,7 @@ function AgentChat() {
     const message = draft.trim()
     if (!message || work || error || chat.approvals.length) return
     await run("chat", async (signal) => {
+      expandedComposer.current?.close()
       setDraft("")
       setResult(null)
       setChat((current) => ({
@@ -196,6 +212,8 @@ function AgentChat() {
   const assistantWorking =
     work === "chat" || work === "approve" || work === "decline"
   const waitingForApproval = chat.approvals.length > 0
+  const composerDisabled = busy || waitingForApproval || !!error
+  const canSend = !composerDisabled && !!draft.trim()
   const workingLabel = {
     loading: "Loading chat…",
     chat: "Assistant is responding…",
@@ -272,14 +290,27 @@ function AgentChat() {
                 )}
               >
                 {message.role === "user" ? (
-                  <div
-                    className={cn(
-                      bubbleStyles,
-                      "bg-primary whitespace-pre-wrap text-primary-foreground"
-                    )}
-                  >
-                    {message.text}
-                  </div>
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="shrink-0 self-center text-muted-foreground"
+                      aria-label="Copy message"
+                      title="Copy message"
+                      onClick={() => void copyMessage(message.text)}
+                    >
+                      <Clipboard aria-hidden="true" />
+                    </Button>
+                    <div
+                      className={cn(
+                        bubbleStyles,
+                        "bg-primary whitespace-pre-wrap text-primary-foreground"
+                      )}
+                    >
+                      {message.text}
+                    </div>
+                  </>
                 ) : (
                   <>
                     <AssistantAvatar />
@@ -316,7 +347,7 @@ function AgentChat() {
                 : result.message}
             </p>
           ) : null}
-          {assistantWorking ? (
+          {assistantWorking && !(work === "chat" && waitingForApproval) ? (
             <div aria-hidden="true" className="flex items-start gap-2">
               <AssistantAvatar />
               <span
@@ -369,10 +400,10 @@ function AgentChat() {
           <textarea
             aria-label="Message"
             rows={2}
-            maxLength={8000}
+            maxLength={messageLimit}
             value={draft}
             placeholder="Message XHS Assistant…"
-            disabled={busy || waitingForApproval || !!error}
+            disabled={composerDisabled}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (
@@ -387,13 +418,61 @@ function AgentChat() {
             className="min-h-14 w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
           />
           <Button
-            type="submit"
-            disabled={busy || waitingForApproval || !!error || !draft.trim()}
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Expand message editor"
+            aria-haspopup="dialog"
+            title="Expand message editor"
+            disabled={composerDisabled}
+            onClick={() => expandedComposer.current?.showModal()}
           >
+            <Maximize2 aria-hidden="true" />
+          </Button>
+          <Button type="submit" disabled={!canSend}>
             <Send aria-hidden="true" /> Send
           </Button>
         </div>
       </form>
+
+      <dialog
+        ref={expandedComposer}
+        aria-labelledby="expanded-message-heading"
+        className="fixed inset-0 m-auto h-[min(40rem,calc(100dvh-2rem))] w-[calc(100%-2rem)] max-w-3xl rounded-xl border bg-card p-0 text-card-foreground shadow-xl backdrop:bg-foreground/40"
+      >
+        <form
+          onSubmit={submit}
+          className="flex h-full flex-col gap-4 p-4 sm:p-6"
+        >
+          <h2
+            id="expanded-message-heading"
+            className="font-heading text-lg font-semibold"
+          >
+            Write a message
+          </h2>
+          <textarea
+            aria-label="Message"
+            maxLength={messageLimit}
+            value={draft}
+            placeholder="Message XHS Assistant…"
+            disabled={composerDisabled}
+            onChange={(event) => setDraft(event.target.value)}
+            className="min-h-0 w-full flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => expandedComposer.current?.close()}
+            >
+              Done
+            </Button>
+            <Button type="submit" disabled={!canSend}>
+              <Send aria-hidden="true" /> Send
+            </Button>
+          </div>
+        </form>
+      </dialog>
     </section>
   )
 }
@@ -496,9 +575,13 @@ function InvitationApproval({
   const fields = Object.entries(invitationFields).flatMap<{
     label: string
     value: string
+    list?: boolean
   }>(([field, label]) => {
     const value = approval.invitation[field as keyof typeof invitationFields]
-    return value ? [{ label, value }] : []
+    if (!value) return []
+    const summary =
+      field === "rawTextBackup" || field === "remarks" || field === "compensation"
+    return [{ label, value, list: summary && /^ {0,3}- /m.test(value) }]
   })
   if (approval.joiners.length)
     fields.push({ label: "Joiners", value: approval.joiners.join(", ") })
@@ -510,14 +593,37 @@ function InvitationApproval({
     >
       <h2 className="font-medium">Approve invitation</h2>
       <dl className="grid gap-x-5 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-        {fields.map(({ label, value }) => (
+        {fields.map(({ label, value, list }) => (
           <div className="contents" key={label}>
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="[overflow-wrap:anywhere] whitespace-pre-wrap">
-              {value}
+            <dd className="[overflow-wrap:anywhere]">
+              {list ? (
+                <div className="space-y-1 [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-5">
+                  <Markdown allowedElements={["p", "ul", "li"]} unwrapDisallowed>
+                    {value}
+                  </Markdown>
+                </div>
+              ) : (
+                <div className="whitespace-pre-wrap">{value}</div>
+              )}
             </dd>
           </div>
         ))}
+        {approval.invitation.shopSourceUrl ? (
+          <div className="contents">
+            <dt className="text-muted-foreground">Source</dt>
+            <dd>
+              <a
+                href={approval.invitation.shopSourceUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-primary underline"
+              >
+                View shop source
+              </a>
+            </dd>
+          </div>
+        ) : null}
       </dl>
       <div className="flex flex-wrap gap-2 pt-1">
         <Button
