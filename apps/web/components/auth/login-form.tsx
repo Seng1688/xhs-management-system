@@ -35,22 +35,22 @@ function LoginForm() {
 
   return (
     <form
-      className="flex flex-col justify-center gap-8 bg-white p-7 text-zinc-950 sm:p-10"
+      className="flex min-w-0 flex-col justify-center gap-5 bg-white p-5 text-zinc-950 sm:gap-8 sm:p-10"
       onSubmit={onSubmit}
     >
-      <div className="space-y-3">
-        <p className="text-sm font-semibold tracking-[0.16em] text-primary uppercase">
+      <div className="space-y-2 sm:space-y-3">
+        <p className="text-xs font-semibold tracking-[0.16em] text-primary uppercase sm:text-sm">
           Welcome back
         </p>
-        <h2 className="font-heading text-3xl font-semibold tracking-tight">
+        <h2 className="font-heading text-2xl font-semibold tracking-tight sm:text-3xl">
           继续你的精彩生活
         </h2>
-        <p className="text-sm leading-6 text-zinc-500">
+        <p className="text-sm text-zinc-500 sm:leading-6">
           Enter your username and password to continue.
         </p>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-3 sm:space-y-4">
         <label className="grid gap-2 text-sm font-medium" htmlFor="username">
           Username
           <span className="relative">
@@ -62,7 +62,7 @@ function LoginForm() {
               id="username"
               name="username"
               autoComplete="username"
-              className="h-12 w-full rounded-xl border border-zinc-200 bg-zinc-50 pr-3 pl-10 text-sm transition-colors outline-none placeholder:text-zinc-400 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/20"
+              className="h-11 w-full min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 pr-3 pl-10 text-base transition-colors outline-none placeholder:text-zinc-400 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/20 sm:h-12 sm:text-sm"
               placeholder="admin"
               required
               value={username}
@@ -82,7 +82,7 @@ function LoginForm() {
               id="password"
               name="password"
               autoComplete="current-password"
-              className="h-12 w-full rounded-xl border border-zinc-200 bg-zinc-50 pr-3 pl-10 text-sm transition-colors outline-none placeholder:text-zinc-400 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/20"
+              className="h-11 w-full min-w-0 rounded-xl border border-zinc-200 bg-zinc-50 pr-3 pl-10 text-base transition-colors outline-none placeholder:text-zinc-400 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/20 sm:h-12 sm:text-sm"
               placeholder="Enter your password"
               required
               type="password"
@@ -106,7 +106,7 @@ function LoginForm() {
       ) : null}
 
       <Button
-        className="h-12 w-full rounded-xl shadow-lg shadow-primary/25"
+        className="h-11 w-full rounded-xl shadow-lg shadow-primary/25 sm:h-12"
         disabled={loginMutation.isPending}
         size="lg"
         type="submit"

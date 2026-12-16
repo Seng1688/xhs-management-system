@@ -46,7 +46,7 @@ function ContentEditorForm({
         if (!isSaving) onSave({ body, tags, title })
       }}
     >
-      <div className="min-h-0 space-y-4 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={copyPost}>
             <Clipboard aria-hidden="true" />
@@ -77,7 +77,7 @@ function ContentEditorForm({
         <label className="grid gap-2 text-sm font-medium">
           Tags
           <textarea
-            className="min-h-20 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="min-h-20 w-full min-w-0 resize-y rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-sm"
             placeholder="#tag1 #tag2 #tag3"
             value={tagsText}
             onChange={(event) => setTagsText(event.target.value)}
@@ -85,7 +85,7 @@ function ContentEditorForm({
         </label>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border p-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {saveError ? (
           <p className="mr-auto text-sm text-destructive" role="alert">
             {saveError}
@@ -109,9 +109,9 @@ function parseTags(value: string) {
 }
 
 const inputClassName =
-  "h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  "h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-sm"
 
 const textAreaClassName =
-  "w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  "w-full min-w-0 resize-y rounded-md border border-input bg-background px-3 py-2 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-sm"
 
 export { ContentEditorForm }

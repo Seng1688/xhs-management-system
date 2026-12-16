@@ -198,7 +198,7 @@ function InvitationForm({
 
   return (
     <form
-      className="rounded-lg bg-background"
+      className="min-w-0 rounded-lg bg-background"
       onSubmit={onSubmit}
     >
       {canUseAi ? (
@@ -218,7 +218,7 @@ function InvitationForm({
         </div>
       ) : null}
 
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <Field confidence={aiConfidence.shopName} label="Shop name" required>
           <input
             className={getInputClassName(aiConfidence.shopName)}
@@ -239,7 +239,7 @@ function InvitationForm({
           />
         </Field>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field confidence={aiConfidence.visitType} label="Visit type" required>
             <select
               className={getInputClassName(aiConfidence.visitType)}
@@ -261,7 +261,7 @@ function InvitationForm({
             <select
               className={getInvitationStatusClassName(
                 form.status,
-                "h-10 w-full rounded-md border px-3 text-sm font-medium outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                "h-10 w-full min-w-0 rounded-md border px-3 text-base font-medium outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-sm"
               )}
               required
               value={form.status}
@@ -278,9 +278,9 @@ function InvitationForm({
           </Field>
         </div>
 
-        <div className="grid gap-2 text-sm font-medium">
+        <div className="grid grid-cols-1 gap-2 text-sm font-medium">
           <FieldLabel confidence={aiConfidence.joinerNames} label="Joiners" />
-          <div className="grid gap-2 rounded-md border border-input bg-background p-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2 rounded-md border border-input bg-background p-3 sm:grid-cols-2">
             {joinersQuery.isLoading ? (
               <p className="text-sm text-muted-foreground">Loading joiners...</p>
             ) : joiners.length > 0 ? (
@@ -291,7 +291,7 @@ function InvitationForm({
                 >
                   <input
                     checked={form.joinerIds.includes(joiner.id)}
-                    className="size-4 accent-primary"
+                    className="size-4 shrink-0 accent-primary"
                     type="checkbox"
                     onChange={() => toggleJoiner(joiner.id)}
                   />
@@ -313,7 +313,7 @@ function InvitationForm({
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field confidence={aiConfidence.contactName} label="Contact name">
             <input
               className={getInputClassName(aiConfidence.contactName)}
@@ -430,7 +430,7 @@ function Field({
   required?: boolean
 }) {
   return (
-    <label className="grid gap-2 text-sm font-medium">
+    <label className="grid min-w-0 gap-2 text-sm font-medium">
       <FieldLabel
         confidence={confidence}
         label={label}
@@ -610,9 +610,9 @@ function toDatetimeLocalValue(value: Date | string | null) {
 }
 
 const inputClassName =
-  "h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  "h-10 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-3 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-sm"
 
 const textAreaClassName =
-  "min-h-24 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+  "min-h-24 w-full min-w-0 resize-y rounded-md border border-input bg-background px-3 py-2 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-sm"
 
 export { InvitationForm }

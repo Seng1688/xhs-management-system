@@ -70,6 +70,77 @@ function SidebarNav({ isCollapsed, onCollapsedChange }: SidebarNavProps) {
     setIsMobileMenuOpen(false)
   }, [pathname])
 
+  React.useEffect(() => {
+    if (isMobileMenuOpen) return
+
+    const mobile = window.matchMedia("(width < 64rem)")
+    let start: Touch | null = null
+
+    function startSwipe(event: TouchEvent) {
+      start = null
+      const touch = event.touches[0]
+      if (
+        !mobile.matches ||
+        event.touches.length !== 1 ||
+        !touch ||
+        touch.clientX < window.innerWidth / 2 ||
+        !(event.target instanceof Element) ||
+        event.target.closest(
+          "input, textarea, select, [contenteditable], dialog, [role='dialog']"
+        )
+      ) {
+        return
+      }
+
+      for (
+        let element: Element | null = event.target;
+        element;
+        element = element.parentElement
+      ) {
+        if (
+          element.scrollWidth > element.clientWidth &&
+          /^(auto|scroll)$/.test(getComputedStyle(element).overflowX)
+        ) {
+          return
+        }
+      }
+
+      start = touch
+    }
+
+    function finishSwipe(event: TouchEvent) {
+      const origin = start
+      start = null
+      const touch = event.changedTouches[0]
+      if (
+        !origin ||
+        event.touches.length !== 0 ||
+        touch?.identifier !== origin.identifier
+      ) {
+        return
+      }
+
+      const horizontal = origin.clientX - touch.clientX
+      const vertical = Math.abs(origin.clientY - touch.clientY)
+      if (horizontal >= 64 && horizontal > vertical * 1.5) {
+        setIsMobileMenuOpen(true)
+      }
+    }
+
+    function cancelSwipe() {
+      start = null
+    }
+
+    document.addEventListener("touchstart", startSwipe, { passive: true })
+    document.addEventListener("touchend", finishSwipe, { passive: true })
+    document.addEventListener("touchcancel", cancelSwipe, { passive: true })
+    return () => {
+      document.removeEventListener("touchstart", startSwipe)
+      document.removeEventListener("touchend", finishSwipe)
+      document.removeEventListener("touchcancel", cancelSwipe)
+    }
+  }, [isMobileMenuOpen])
+
   async function logout() {
     try {
       await logoutUser()
@@ -101,23 +172,30 @@ function SidebarNav({ isCollapsed, onCollapsedChange }: SidebarNavProps) {
         />
       </aside>
 
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden">
         <div className="flex items-center gap-2">
+          <Button
+            aria-expanded={isMobileMenuOpen}
+            aria-label={
+              isMobileMenuOpen ? "Close navigation" : "Open navigation"
+            }
+            size="icon-sm"
+            type="button"
+            variant="outline"
+            onClick={() => setIsMobileMenuOpen((isOpen) => !isOpen)}
+          >
+            {isMobileMenuOpen ? (
+              <X aria-hidden="true" />
+            ) : (
+              <Menu aria-hidden="true" />
+            )}
+          </Button>
           <span className="inline-flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <LayoutDashboard className="size-4" aria-hidden="true" />
           </span>
           <span className="font-heading text-sm font-semibold">XHS CRM</span>
-          <ThemeToggleButton />
         </div>
-        <Button
-          aria-expanded={isMobileMenuOpen}
-          aria-label={isMobileMenuOpen ? "Close navigation" : "Open navigation"}
-          size="icon-sm"
-          variant="outline"
-          onClick={() => setIsMobileMenuOpen((isOpen) => !isOpen)}
-        >
-          {isMobileMenuOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
-        </Button>
+        <ThemeToggleButton />
       </header>
 
       {isMobileMenuOpen ? (
@@ -131,21 +209,23 @@ function SidebarNav({ isCollapsed, onCollapsedChange }: SidebarNavProps) {
           <aside className="relative flex h-full w-[min(320px,calc(100vw-48px))] flex-col border-r border-border bg-background shadow-xl">
             <div className="flex h-14 items-center justify-between border-b border-border px-4">
               <div className="flex items-center gap-2">
+                <Button
+                  aria-label="Close navigation"
+                  size="icon-sm"
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                >
+                  <X aria-hidden="true" />
+                </Button>
                 <span className="inline-flex size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
                   <LayoutDashboard className="size-4" aria-hidden="true" />
                 </span>
-                <span className="font-heading text-sm font-semibold">XHS CRM</span>
-                <ThemeToggleButton />
+                <span className="font-heading text-sm font-semibold">
+                  XHS CRM
+                </span>
               </div>
-              <Button
-                aria-label="Close navigation"
-                size="icon-sm"
-                type="button"
-                variant="ghost"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                <X aria-hidden="true" />
-              </Button>
+              <ThemeToggleButton />
             </div>
             <SidebarLinks
               isCollapsed={false}

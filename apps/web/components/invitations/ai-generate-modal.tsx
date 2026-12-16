@@ -30,8 +30,8 @@ function AiGenerateModal({
   useEscapeKey(onClose, !isGenerating)
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-foreground/40 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-foreground/40 p-2 backdrop-blur-sm sm:p-4">
+      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-xl min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-background shadow-xl sm:max-h-[calc(100dvh-2rem)]">
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-4 py-3">
           <div>
             <h3 className="font-heading text-lg font-semibold">AI Generate</h3>
@@ -72,11 +72,11 @@ function AiGenerateModal({
           </p>
         ) : null}
 
-        <div className="min-h-0 space-y-4 overflow-y-auto p-4">
+        <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-4">
           <label className="grid gap-2 text-sm font-medium">
             XHS raw invitation text
             <textarea
-              className="min-h-44 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="min-h-44 w-full min-w-0 resize-y rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-sm"
               value={draftRawText}
               onChange={(event) => setDraftRawText(event.target.value)}
             />
@@ -85,7 +85,7 @@ function AiGenerateModal({
           <label className="grid gap-2 text-sm font-medium">
             Additional prompt
             <textarea
-              className="min-h-24 w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="min-h-24 w-full min-w-0 resize-y rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:text-sm"
               placeholder="Optional: refine the draft or shorten the compensation summary…"
               value={additionalPrompt}
               onChange={(event) => setAdditionalPrompt(event.target.value)}

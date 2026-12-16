@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Clipboard,
+  Eraser,
   Maximize2,
   Mic,
   RotateCcw,
@@ -259,6 +260,20 @@ function AgentChat() {
   const composerDisabled = busy || waitingForApproval || !!error
   const canSend = !composerDisabled && !dictation.active && !!draft.trim()
   const dictationDisabled = composerDisabled || draft.length >= messageLimit
+  const clearDraftButton = (
+    <Button
+      type="button"
+      variant="outline"
+      aria-label="Clear all"
+      title="Clear all draft text"
+      className="max-sm:size-9 max-sm:px-0"
+      disabled={!draft || dictation.active}
+      onClick={() => setDraft("")}
+    >
+      <Eraser aria-hidden="true" />
+      <span className="hidden sm:inline">Clear all</span>
+    </Button>
+  )
   const workingLabel = {
     loading: "Loading chat…",
     chat: "Assistant is responding…",
@@ -270,9 +285,9 @@ function AgentChat() {
   return (
     <section
       aria-labelledby="agent-heading"
-      className="mx-auto flex h-[calc(100dvh-6.5rem)] min-h-[30rem] max-w-4xl flex-col overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm lg:h-[calc(100dvh-3rem)]"
+      className="mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-card text-card-foreground lg:h-[calc(100dvh-3rem)] lg:min-h-[30rem] lg:max-w-4xl lg:rounded-xl lg:border lg:shadow-sm"
     >
-      <header className="flex items-center justify-between gap-3 border-b px-4 py-4 sm:px-6">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2.5 sm:px-6 lg:py-4">
         <div className="flex min-w-0 items-center gap-3">
           <AssistantAvatar className="size-10" />
           <h1
@@ -306,7 +321,7 @@ function AgentChat() {
         role="region"
         aria-label="Chat transcript"
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 py-5 sm:px-6"
       >
         {chat.messages.length === 0 &&
         !waitingForApproval &&
@@ -421,7 +436,10 @@ function AgentChat() {
         </div>
       </div>
 
-      <form onSubmit={submit} className="space-y-2 border-t px-4 py-3 sm:px-6">
+      <form
+        onSubmit={submit}
+        className="shrink-0 space-y-2 border-t px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6"
+      >
         {error ? (
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <p role="alert" className="text-destructive">
@@ -473,7 +491,7 @@ function AgentChat() {
               event.currentTarget.form?.requestSubmit()
             }
           }}
-          className="block min-h-14 w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+          className="block min-h-14 w-full resize-none rounded-lg border bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 lg:resize-y lg:text-sm"
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <DictationControls
@@ -481,6 +499,7 @@ function AgentChat() {
             disabled={dictationDisabled}
           />
           <div className="ml-auto flex items-center gap-2">
+            {clearDraftButton}
             <Button
               type="button"
               variant="outline"
@@ -493,8 +512,14 @@ function AgentChat() {
             >
               <Maximize2 aria-hidden="true" />
             </Button>
-            <Button type="submit" disabled={!canSend}>
-              <Send aria-hidden="true" /> Send
+            <Button
+              type="submit"
+              aria-label="Send"
+              className="max-sm:size-9 max-sm:px-0"
+              disabled={!canSend}
+            >
+              <Send aria-hidden="true" />
+              <span className="hidden sm:inline">Send</span>
             </Button>
           </div>
         </div>
@@ -523,7 +548,7 @@ function AgentChat() {
             placeholder="Message XHS Assistant…"
             disabled={composerDisabled}
             onChange={(event) => setDraft(event.target.value)}
-            className="min-h-0 w-full flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+            className="min-h-0 w-full flex-1 resize-none rounded-lg border bg-background px-3 py-2 text-base leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 lg:text-sm"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <DictationControls
@@ -531,6 +556,7 @@ function AgentChat() {
               disabled={dictationDisabled}
             />
             <div className="ml-auto flex items-center gap-2">
+              {clearDraftButton}
               <Button
                 type="button"
                 variant="outline"
@@ -586,22 +612,28 @@ function DictationControls({
             <Mic aria-hidden="true" />
           )}
         </Button>
-        <select
-          aria-label="Dictation language"
-          className="h-9 rounded-lg border bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-          value={language}
-          disabled={active || disabled}
-          onChange={(event) =>
-            changeLanguage(event.target.value as DictationLanguage)
-          }
-        >
-          <option value="en-US" lang="en">
-            English
-          </option>
-          <option value="zh-CN" lang="zh-CN">
-            简体中文
-          </option>
-        </select>
+        <div className="relative">
+          <select
+            aria-label="Dictation language"
+            className="peer h-9 appearance-none rounded-lg border bg-background pr-9 pl-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 lg:text-sm"
+            value={language}
+            disabled={active || disabled}
+            onChange={(event) =>
+              changeLanguage(event.target.value as DictationLanguage)
+            }
+          >
+            <option value="en-US" lang="en">
+              English
+            </option>
+            <option value="zh-CN" lang="zh-CN">
+              简体中文
+            </option>
+          </select>
+          <ChevronDown
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-3 my-auto size-4 text-muted-foreground peer-disabled:opacity-60"
+          />
+        </div>
       </div>
       <p
         role="status"
