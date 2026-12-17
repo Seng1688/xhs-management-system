@@ -14,9 +14,23 @@ import {
 
 const listInvitationsController: RequestHandler = async (req, res, next) => {
   try {
-    const invitations = await listInvitations(parseInvitationFilters(req.query))
+    const parsed = parseInvitationFilters(req.query)
+    if (!parsed.ok) {
+      res.status(400).json({ message: parsed.message })
+      return
+    }
 
-    res.json({ invitations })
+    const { limit, offset = 0 } = parsed.data
+    const rows = await listInvitations(parsed.data)
+    if (limit === undefined) {
+      res.json({ invitations: rows })
+      return
+    }
+
+    res.json({
+      invitations: rows.slice(0, limit),
+      nextOffset: rows.length > limit ? offset + limit : null,
+    })
   } catch (error) {
     next(error)
   }

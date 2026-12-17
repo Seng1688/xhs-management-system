@@ -13,6 +13,10 @@ type InvitationFiltersDto = {
   search: string
   status?: NewInvitation["status"]
   visitType?: NewInvitation["visitType"]
+  visitFrom?: Date
+  visitBefore?: Date
+  limit?: number
+  offset?: number
 }
 
 type CreateInvitationDto = {
@@ -146,17 +150,45 @@ const updateInvitationBodySchema = invitationFieldsSchema.extend({
   joinerIds: joinerIdsSchema.optional(),
 })
 
-function parseInvitationFilters(query: {
-  joinerId?: unknown
-  search?: unknown
-  status?: unknown
-  visitType?: unknown
-}): InvitationFiltersDto {
+const listOptionsSchema = z
+  .object({
+    startDate: z.iso.date().optional(),
+    endDate: z.iso.date().optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    offset: z.coerce.number().int().nonnegative().optional(),
+  })
+  .refine(
+    ({ startDate, endDate }) => !startDate || !endDate || startDate <= endDate,
+    "Start date must be on or before end date."
+  )
+
+function parseInvitationFilters(
+  query: Record<string, unknown>
+): DtoParseResult<InvitationFiltersDto> {
+  const options = parseDto(listOptionsSchema, query)
+  if (!options.ok) return options
+
+  const { startDate, endDate, limit, offset } = options.data
+  const visitFrom = startDate
+    ? new Date(`${startDate}T00:00:00+08:00`)
+    : undefined
+  const visitBefore = endDate
+    ? new Date(`${endDate}T00:00:00+08:00`)
+    : undefined
+  if (visitBefore) visitBefore.setUTCDate(visitBefore.getUTCDate() + 1)
+
   return {
-    joinerId: z.uuid().safeParse(query.joinerId).data,
-    search: typeof query.search === "string" ? query.search.trim() : "",
-    status: statusSchema.safeParse(query.status).data,
-    visitType: visitTypeSchema.safeParse(query.visitType).data,
+    ok: true,
+    data: {
+      joinerId: z.uuid().safeParse(query.joinerId).data,
+      search: typeof query.search === "string" ? query.search.trim() : "",
+      status: statusSchema.safeParse(query.status).data,
+      visitType: visitTypeSchema.safeParse(query.visitType).data,
+      visitFrom,
+      visitBefore,
+      limit,
+      offset,
+    },
   }
 }
 

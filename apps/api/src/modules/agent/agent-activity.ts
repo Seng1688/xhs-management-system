@@ -7,9 +7,23 @@ const invitationFields = Object.keys(invitationApprovalShape).filter(
 const toolFields = {
   skill: { input: ["name"], output: [] },
   getJoiners: { input: [], output: ["outcome", "joiners", "message"] },
+  listInvitations: {
+    input: [
+      "startDate", "endDate", "shopName", "status", "visitType", "joinerId", "offset",
+    ],
+    output: ["outcome", "returnedCount", "nextOffset", "message"],
+  },
+  findInvitations: {
+    input: ["shopName"],
+    output: ["outcome", "totalMatches", "message"],
+  },
   prepareInvitation: { input: invitationFields, output: ["outcome", "fields"] },
   createInvitation: {
     input: invitationFields,
+    output: ["outcome", "invitationId", "message"],
+  },
+  updateInvitation: {
+    input: ["invitationId"],
     output: ["outcome", "invitationId", "message"],
   },
 }

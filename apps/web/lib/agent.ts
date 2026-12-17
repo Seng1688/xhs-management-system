@@ -31,8 +31,9 @@ export const invitationFields = {
 export type AgentApproval = {
   runId: string
   toolCallId: string
-  invitation: Partial<Record<keyof typeof invitationFields, string>>
-  joiners: string[]
+  invitation: Partial<Record<keyof typeof invitationFields, string | null>>
+  joiners?: string[]
+  update?: { invitationId: string; shopName?: string; visitDatetime?: string }
 }
 
 export type ChatState = {
@@ -41,7 +42,7 @@ export type ChatState = {
 }
 
 type InvitationResult =
-  | { outcome: "created"; invitationId: string }
+  | { outcome: "created" | "updated"; invitationId: string }
   | { outcome: "rejected" | "unconfirmed"; message: string }
 
 export type AgentEvent =

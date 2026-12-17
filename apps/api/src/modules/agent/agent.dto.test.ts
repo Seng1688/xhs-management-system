@@ -1,7 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 
-import { invitationApprovalSchema } from "./agent.dto.js"
+import {
+  invitationApprovalSchema,
+  invitationUpdateApprovalSchema,
+} from "./agent.dto.js"
 
 const invitation = {
   shopName: "Cedar Cafe",
@@ -48,6 +51,27 @@ test("approval validation still rejects null required fields and invalid joiner 
     invitationApprovalSchema.safeParse({
       ...invitation,
       joinerIds: ["invalid"],
+    }).success,
+    false
+  )
+})
+
+test("an update preview shows clears and preserves omitted fields and timezone offsets", () => {
+  const invitationId = "fbdd4cb6-e3b0-4235-a606-0bba42cbfb67"
+  const visitDatetime = "2027-12-01T17:30:00+08:00"
+  const preview = invitationUpdateApprovalSchema.parse({
+    invitationId,
+    changes: { address: null, contactNumber: "", joinerIds: [], visitDatetime },
+  })
+  assert.deepEqual(preview, {
+    invitationId,
+    invitation: { contactNumber: null, visitDatetime },
+    joinerIds: [],
+  })
+  assert.equal(
+    invitationUpdateApprovalSchema.safeParse({
+      invitationId,
+      changes: { address: null },
     }).success,
     false
   )

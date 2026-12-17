@@ -1,4 +1,4 @@
-import { and, desc, eq, exists, ilike, inArray } from "drizzle-orm"
+import { and, asc, desc, eq, exists, gte, ilike, inArray, lt } from "drizzle-orm"
 
 import { db } from "../../db/client.js"
 import {
@@ -29,6 +29,12 @@ async function listInvitations(filters: InvitationFiltersDto) {
     filters.visitType ? eq(invitations.visitType, filters.visitType) : undefined,
     filters.status ? eq(invitations.status, filters.status) : undefined,
     filters.search ? ilike(invitations.shopName, `%${filters.search}%`) : undefined,
+    filters.visitFrom
+      ? gte(invitations.visitDatetime, filters.visitFrom)
+      : undefined,
+    filters.visitBefore
+      ? lt(invitations.visitDatetime, filters.visitBefore)
+      : undefined,
     filters.joinerId
       ? exists(
           db
@@ -44,13 +50,32 @@ async function listInvitations(filters: InvitationFiltersDto) {
       : undefined,
   ].filter((filter) => filter !== undefined)
 
-  const rows = await db
+  const query = db
     .select()
     .from(invitations)
     .where(whereClauses.length > 0 ? and(...whereClauses) : undefined)
-    .orderBy(desc(invitations.createdAt))
+    .$dynamic()
 
-  return withJoiners(rows)
+  if (filters.visitFrom || filters.visitBefore || filters.limit !== undefined) {
+    query.orderBy(asc(invitations.visitDatetime), asc(invitations.id))
+  } else {
+    query.orderBy(desc(invitations.createdAt))
+  }
+  if (filters.limit !== undefined) query.limit(filters.limit + 1)
+  if (filters.offset !== undefined) query.offset(filters.offset)
+
+  return withJoiners(await query)
+}
+
+async function findInvitationIdentity(id: string) {
+  const [invitation] = await db
+    .select({
+      shopName: invitations.shopName,
+      visitDatetime: invitations.visitDatetime,
+    })
+    .from(invitations)
+    .where(eq(invitations.id, id))
+  return invitation
 }
 
 async function createInvitation({
@@ -206,6 +231,7 @@ async function syncInvitationJoiners(
 export {
   createInvitation,
   deleteInvitation,
+  findInvitationIdentity,
   listInvitations,
   updateInvitation,
 }

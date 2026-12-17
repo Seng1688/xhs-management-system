@@ -2,6 +2,7 @@ import { MastraClient, MastraClientError } from "@mastra/client-js"
 import type { Response } from "express"
 import { z } from "zod"
 
+import { findInvitationIdentity } from "../invitations/invitations.service.js"
 import { listJoiners } from "../joiners/joiners.service.js"
 import {
   toolActivity,
@@ -10,13 +11,20 @@ import {
 } from "./agent-activity.js"
 import {
   invitationApprovalSchema,
+  invitationUpdateApprovalSchema,
   type InvitationApproval,
 } from "./agent.dto.js"
 
 const agentId = "xhs-assistant"
 const invitationTool = "createInvitation"
+const updateInvitationTool = "updateInvitation"
+function isApprovalTool(
+  name: string | undefined
+): name is typeof invitationTool | typeof updateInvitationTool {
+  return name === invitationTool || name === updateInvitationTool
+}
 const invitationResultSchema = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("created"), invitationId: z.uuid() }),
+  z.object({ outcome: z.enum(["created", "updated"]), invitationId: z.uuid() }),
   z.object({
     outcome: z.enum(["rejected", "unconfirmed"]),
     message: z.string(),
@@ -30,8 +38,11 @@ const unavailableMessage =
 type Approval = {
   runId: string
   toolCallId: string
-  invitation: InvitationApproval
-  joiners: string[]
+  invitation:
+    | InvitationApproval
+    | z.infer<typeof invitationUpdateApprovalSchema>["invitation"]
+  joiners?: string[]
+  update?: { invitationId: string; shopName?: string; visitDatetime?: string }
 }
 
 type ApprovalRequest = Pick<Approval, "runId" | "toolCallId"> & {
@@ -122,8 +133,35 @@ async function createThread(client: MastraClient, resourceId: string) {
 async function approvalDetails(
   runId: string,
   toolCallId: string,
+  toolName: string,
   args: unknown
 ): Promise<Approval> {
+  if (toolName === updateInvitationTool) {
+    const proposal = invitationUpdateApprovalSchema.safeParse(args)
+    if (!proposal.success)
+      throw new AgentRequestError(
+        502,
+        "The assistant returned an invalid invitation update."
+      )
+
+    const { invitationId, invitation, joinerIds } = proposal.data
+    const [target, joiners] = await Promise.all([
+      findInvitationIdentity(invitationId),
+      joinerIds === undefined ? undefined : joinerNames(joinerIds),
+    ])
+    return {
+      runId,
+      toolCallId,
+      invitation,
+      joiners,
+      update: {
+        invitationId,
+        shopName: target?.shopName,
+        visitDatetime: target?.visitDatetime?.toISOString(),
+      },
+    }
+  }
+
   const invitation = invitationApprovalSchema.safeParse(args)
   if (!invitation.success)
     throw new AgentRequestError(
@@ -131,16 +169,18 @@ async function approvalDetails(
       "The assistant returned an invalid invitation proposal."
     )
 
-  const ids = invitation.data.joinerIds ?? []
-  const names = ids.length
-    ? new Map((await listJoiners()).map(({ id, name }) => [id, name]))
-    : new Map()
   return {
     runId,
     toolCallId,
     invitation: invitation.data,
-    joiners: ids.map((id) => names.get(id) ?? id),
+    joiners: await joinerNames(invitation.data.joinerIds ?? []),
   }
+}
+
+async function joinerNames(ids: string[]) {
+  if (!ids.length) return []
+  const names = new Map((await listJoiners()).map(({ id, name }) => [id, name]))
+  return ids.map((id) => names.get(id.toLowerCase()) ?? id)
 }
 
 async function pendingCalls(
@@ -153,8 +193,8 @@ async function pendingCalls(
     .filter((run) => run.threadId === threadId && run.resourceId === resourceId)
     .flatMap(({ runId, toolCalls }) =>
       toolCalls.flatMap(({ toolCallId, toolName, requiresApproval, args }) =>
-        requiresApproval && toolName === invitationTool && toolCallId
-          ? [{ runId, toolCallId, args }]
+        requiresApproval && isApprovalTool(toolName) && toolCallId
+          ? [{ runId, toolCallId, toolName, args }]
           : []
       )
     )
@@ -167,8 +207,8 @@ async function readChat(resourceId: string, signal: AbortSignal) {
 
   const pending = pendingCalls(agent, resourceId, threadId).then((calls) =>
     Promise.all(
-      calls.map(({ runId, toolCallId, args }) =>
-        approvalDetails(runId, toolCallId, args)
+      calls.map(({ runId, toolCallId, toolName, args }) =>
+        approvalDetails(runId, toolCallId, toolName, args)
       )
     )
   )
@@ -321,13 +361,18 @@ async function relayStream(response: Response, stream: AgentStream) {
           emitActivity(toolActivity(chunk.payload, "running"))
         } else if (
           chunk.type === "tool-call-approval" &&
-          chunk.payload.toolName === invitationTool
+          isApprovalTool(chunk.payload.toolName)
         ) {
-          const { args, toolCallId } = chunk.payload
+          const { args, toolCallId, toolName } = chunk.payload
           emitActivity(toolActivity(chunk.payload, "awaiting-approval"))
           emit({
             type: "approval",
-            approval: await approvalDetails(chunk.runId, toolCallId, args),
+            approval: await approvalDetails(
+              chunk.runId,
+              toolCallId,
+              toolName,
+              args
+            ),
           })
           showedApproval = true
           reachedEnd = true
@@ -344,7 +389,7 @@ async function relayStream(response: Response, stream: AgentStream) {
             proposalText ??= ""
           }
           emitActivity(activity)
-          if (chunk.payload.toolName === invitationTool) {
+          if (isApprovalTool(chunk.payload.toolName)) {
             const parsed = invitationResultSchema.safeParse(
               chunk.payload.result
             )

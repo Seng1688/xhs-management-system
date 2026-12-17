@@ -409,8 +409,8 @@ function AgentChat() {
               role="status"
               className="rounded-lg border px-3 py-2 text-sm [overflow-wrap:anywhere]"
             >
-              {result.outcome === "created"
-                ? `Invitation created · ${result.invitationId}`
+              {"invitationId" in result
+                ? `Invitation ${result.outcome} · ${result.invitationId}`
                 : result.message}
             </p>
           ) : null}
@@ -690,8 +690,11 @@ function ResponseTimer() {
 const toolLabels: Record<string, string> = {
   skill: "Load skill",
   getJoiners: "Look up joiners",
+  listInvitations: "List invitations",
+  findInvitations: "Find invitations",
   prepareInvitation: "Prepare invitation",
   createInvitation: "Create invitation",
+  updateInvitation: "Update invitation",
 }
 
 const toolStatuses = {
@@ -770,26 +773,50 @@ function InvitationApproval({
   disabled: boolean
   decide: (decision: "approve" | "decline") => void
 }) {
+  const { update, joiners } = approval
+  const title = update ? "Approve invitation update" : "Approve invitation"
   const fields = Object.entries(invitationFields).flatMap<{
     label: string
     value: string
     list?: boolean
   }>(([field, label]) => {
     const value = approval.invitation[field as keyof typeof invitationFields]
+    if (value === null) return [{ label, value: "Clear field" }]
     if (!value) return []
     const summary =
       field === "rawTextBackup" || field === "remarks" || field === "compensation"
     return [{ label, value, list: summary && /^ {0,3}- /m.test(value) }]
   })
-  if (approval.joiners.length)
-    fields.push({ label: "Joiners", value: approval.joiners.join(", ") })
+  if (joiners?.length)
+    fields.push({ label: "Joiners", value: joiners.join(", ") })
+  else if (update && joiners)
+    fields.push({ label: "Joiners", value: "Remove all joiners" })
 
   return (
     <section
-      aria-label="Invitation approval"
+      aria-label={title}
       className="max-w-2xl space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
     >
-      <h2 className="font-medium">Approve invitation</h2>
+      <h2 className="font-medium">{title}</h2>
+      {update && (
+        <div className="space-y-1 text-sm [overflow-wrap:anywhere]">
+          {update.shopName && <p className="font-medium">{update.shopName}</p>}
+          {update.visitDatetime && (
+            <p className="text-muted-foreground">
+              Current visit on{" "}
+              {new Intl.DateTimeFormat("en-MY", {
+                dateStyle: "medium",
+                timeStyle: "short",
+                timeZone: "Asia/Kuala_Lumpur",
+              }).format(new Date(update.visitDatetime))}{" "}
+              (Malaysia time)
+            </p>
+          )}
+          <p className="text-muted-foreground">
+            Invitation ID {update.invitationId}
+          </p>
+        </div>
+      )}
       <dl className="grid gap-x-5 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
         {fields.map(({ label, value, list }) => (
           <div className="contents" key={label}>
