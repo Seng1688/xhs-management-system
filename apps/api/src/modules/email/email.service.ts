@@ -18,6 +18,16 @@ const emailMessageSchema = z.object({
     .regex(/^[^\r\n]+$/),
   text: z.string().refine((text) => text.trim().length > 0),
   html: z.string().optional(),
+  attachments: z
+    .array(
+      z.object({
+        filename: z.string(),
+        cid: z.string(),
+        content: z.instanceof(Buffer),
+        contentType: z.literal("image/png"),
+      })
+    )
+    .optional(),
 })
 
 type EmailMessage = z.input<typeof emailMessageSchema>

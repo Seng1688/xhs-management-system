@@ -11,6 +11,7 @@ RUN pnpm --filter api... install --frozen-lockfile
 
 COPY apps/api/tsconfig.json ./apps/api/tsconfig.json
 COPY apps/api/src/ ./apps/api/src/
+COPY apps/api/assets/ ./apps/api/assets/
 RUN pnpm --filter api build \
     && pnpm --filter api deploy --legacy --prod /out
 
@@ -23,6 +24,7 @@ WORKDIR /app
 COPY --from=build --chown=node:node /out/package.json ./package.json
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /workspace/apps/api/dist ./dist
+COPY --from=build --chown=node:node /workspace/apps/api/assets ./assets
 RUN mkdir -p uploads/profile && chown -R node:node uploads
 
 USER node

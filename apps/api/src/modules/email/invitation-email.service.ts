@@ -21,11 +21,18 @@ import {
   invitations,
   joiners,
 } from "../../db/schema/index.js"
-import { getConfiguredEmailSender, sendEmail } from "./email.service.js"
+import {
+  getConfiguredEmailSender,
+  sendEmail,
+  type EmailMessage,
+} from "./email.service.js"
+import {
+  buildInvitationEmail,
+  visitTimeZone,
+} from "./invitation-email-template.js"
 
 const settingsId = "default"
 const recipientSchema = z.email()
-const timeZone = "Asia/Kuala_Lumpur"
 const retryDelayMs = 15 * 60_000
 const maxEmailsPerCheck = 30
 const deliveryKey = [
@@ -39,11 +46,6 @@ const joinerEmailFields = {
   email: joiners.email,
   sendEmail: joiners.sendEmail,
 }
-const visitTime = new Intl.DateTimeFormat("en-MY", {
-  dateStyle: "full",
-  timeStyle: "short",
-  timeZone,
-})
 
 type InvitationEmailSchedule = { daysBefore: number; sendTime: string }
 type SavedSettings = Pick<
@@ -166,11 +168,16 @@ async function sendInvitationTestEmail(to: string) {
   }
 
   try {
-    await sendEmail({
-      to,
-      subject: "XHS invitation email test",
-      text: "This is a test email from XHS invitation email settings.",
-    })
+    await sendEmail(
+      buildInvitationEmail({
+        to,
+        recipientName: "Sam",
+        shopName: "Cedar Café",
+        address: "12 Jalan Telawi, Bangsar, Kuala Lumpur",
+        visitDatetime: new Date("2030-06-15T15:00:00+08:00"),
+        test: true,
+      })
+    )
   } catch (error) {
     const authenticationFailed =
       error instanceof Error && "code" in error && error.code === "EAUTH"
@@ -270,8 +277,8 @@ async function sendDueInvitationEmails(
     return
 
   // Use the local calendar date of the visit before subtracting reminder days.
-  const dueAt = sql<Date>`(((${invitations.visitDatetime} AT TIME ZONE ${timeZone})::date
-    - ${invitationEmailSettings.daysBefore}) + ${invitationEmailSettings.sendTime}) AT TIME ZONE ${timeZone}`
+  const dueAt = sql<Date>`(((${invitations.visitDatetime} AT TIME ZONE ${visitTimeZone})::date
+    - ${invitationEmailSettings.daysBefore}) + ${invitationEmailSettings.sendTime}) AT TIME ZONE ${visitTimeZone}`
 
   for (let sent = 0; sent < maxEmailsPerCheck && !signal.aborted; sent++) {
     const checkedAt = now()
@@ -355,15 +362,13 @@ function sendVisitEmail(
       invitationId,
       joinerId: recipient.id,
       visitDatetime,
-      to: recipient.email.trim(),
-      subject: `Visit invitation: ${shopName.replace(/[\r\n]+/g, " ")}`,
-      text: [
-        `Hi ${recipient.name},`,
-        "",
-        `You’re invited to visit ${shopName}.`,
-        `When: ${visitTime.format(visitDatetime)} (Malaysia time)`,
-        ...(address ? [`Where: ${address}`] : []),
-      ].join("\n"),
+      message: buildInvitationEmail({
+        to: recipient.email.trim(),
+        recipientName: recipient.name,
+        shopName,
+        address,
+        visitDatetime,
+      }),
     },
     scheduledAt
   )
@@ -374,16 +379,12 @@ async function sendToJoiner(
     invitationId,
     joinerId,
     visitDatetime,
-    to,
-    subject,
-    text,
+    message,
   }: {
     invitationId: string
     joinerId: string
     visitDatetime: Date
-    to: string
-    subject: string
-    text: string
+    message: EmailMessage
   },
   scheduledAt?: Date
 ) {
@@ -415,10 +416,10 @@ async function sendToJoiner(
     return existing?.acceptedAt ? "alreadySent" : "unconfirmed"
   }
 
-  let rejected = !recipientSchema.safeParse(to).success
+  let rejected = !recipientSchema.safeParse(message.to).success
   if (!rejected) {
     try {
-      await sendEmail({ to, subject, text })
+      await sendEmail(message)
     } catch (error) {
       // Keep the claim when SMTP may have accepted the message before a disconnect.
       if (!canRetry(error)) return "unconfirmed"
