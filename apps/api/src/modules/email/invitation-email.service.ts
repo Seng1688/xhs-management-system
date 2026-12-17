@@ -184,30 +184,82 @@ async function sendInvitationTestEmail(to: string) {
     )
   }
 
+  let message: EmailMessage
   try {
-    await sendEmail(
-      buildInvitationEmail({
-        to,
-        recipientName: "Sam",
-        shopName: "yoo noodle menjalara",
-        address: "12 Jalan Telawi, Bangsar, Kuala Lumpur",
-        directionsOrigin,
-        visitDatetime: new Date("2030-06-15T15:00:00+08:00"),
-        test: true,
-      })
-    )
+    message = buildInvitationEmail({
+      to,
+      recipientName: "Sam",
+      shopName: "yoo noodle menjalara",
+      address: "12 Jalan Telawi, Bangsar, Kuala Lumpur",
+      directionsOrigin,
+      visitDatetime: new Date("2030-06-15T15:00:00+08:00"),
+      test: true,
+    })
   } catch (error) {
-    const authenticationFailed =
-      error instanceof Error && "code" in error && error.code === "EAUTH"
+    console.error(
+      "Invitation test email template failed",
+      emailErrorDetails(error)
+    )
     throw new InvitationEmailError(
-      502,
-      authenticationFailed
-        ? "SMTP rejected the login. Check the API’s SMTP credentials."
-        : "The SMTP server did not confirm the test email. Check the SMTP settings and try again."
+      500,
+      "The API could not build the invitation email. Check the template assets in the API image."
     )
   }
 
+  try {
+    await sendEmail(message)
+  } catch (error) {
+    const details = emailErrorDetails(error)
+    console.error("Invitation test email SMTP failed", details)
+    throw new InvitationEmailError(502, smtpFailureMessage(details))
+  }
+
   return { to }
+}
+
+function emailErrorDetails(error: unknown) {
+  if (!(error instanceof Error)) return {}
+
+  const code =
+    "code" in error &&
+    typeof error.code === "string" &&
+    /^[A-Z0-9_]{1,24}$/.test(error.code)
+      ? error.code
+      : undefined
+  const responseCode =
+    "responseCode" in error &&
+    typeof error.responseCode === "number" &&
+    Number.isInteger(error.responseCode) &&
+    error.responseCode >= 400 &&
+    error.responseCode <= 599
+      ? error.responseCode
+      : undefined
+
+  return { code, responseCode }
+}
+
+function smtpFailureMessage({
+  code,
+  responseCode,
+}: ReturnType<typeof emailErrorDetails>) {
+  switch (code) {
+    case "EAUTH":
+      return "SMTP rejected the login. Check the API’s SMTP credentials."
+    case "EDNS":
+      return "The API could not resolve the SMTP hostname. Check SMTP_HOST and the container’s DNS."
+    case "ETLS":
+      return "The API could not establish a secure SMTP connection. Check the SMTP port and TLS settings."
+    case "ETIMEDOUT":
+      return "The SMTP connection timed out before the server confirmed the email. Check SMTP access from the API container."
+  }
+
+  if (responseCode) {
+    return `The SMTP provider rejected the test email (SMTP ${responseCode}). Check the provider’s mail logs.`
+  }
+  if (code === "ECONNECTION" || code === "ESOCKET") {
+    return `The SMTP connection failed before the server confirmed the email (${code}). Check SMTP access from the API container.`
+  }
+  return "The SMTP server did not confirm the test email. Check the API logs for the error code."
 }
 
 async function sendInvitationEmails(invitationId: string, updatedAt: string) {
