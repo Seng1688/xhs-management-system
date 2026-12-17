@@ -99,6 +99,17 @@ function getSessionSecret() {
   return process.env.AUTH_SESSION_SECRET ?? "xhs-management-local-dev-secret"
 }
 
+function createInvitationApprovalToken() {
+  const expires = Date.now() + 120_000
+  return `${expires}.${sign(`invitation-approval:${expires}`)}`
+}
+
+function verifyInvitationApprovalToken(token: string) {
+  const [expires, signature, extra] = token.split(".")
+  return Boolean(!extra && expires && signature && /^\d+$/.test(expires) &&
+    Number(expires) > Date.now() && isValidSignature(`invitation-approval:${expires}`, signature))
+}
+
 function sign(payload: string) {
   return createHmac("sha256", getSessionSecret())
     .update(payload)
@@ -125,11 +136,13 @@ function decodeBase64Url(value: string) {
 }
 
 export {
+  createInvitationApprovalToken,
   createSessionToken,
   getUserById,
   loginUser,
   sessionCookieName,
   sessionMaxAgeMs,
+  verifyInvitationApprovalToken,
   verifySessionToken,
   type AuthenticatedUser,
 }

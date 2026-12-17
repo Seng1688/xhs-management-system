@@ -52,6 +52,7 @@ async function saveAgentDefaultJoiners(defaultJoinerIds: string[]) {
 
 async function createJoiner(input: JoinerInput) {
   const response = await fetch(`${apiUrl}/joiners`, {
+    credentials: "include",
     body: JSON.stringify(input),
     headers: {
       "Content-Type": "application/json",
@@ -68,6 +69,7 @@ async function createJoiner(input: JoinerInput) {
 
 async function updateJoiner(id: string, input: JoinerUpdate) {
   const response = await fetch(`${apiUrl}/joiners/${id}`, {
+    credentials: "include",
     body: JSON.stringify(input),
     headers: {
       "Content-Type": "application/json",
@@ -84,6 +86,7 @@ async function updateJoiner(id: string, input: JoinerUpdate) {
 
 async function deleteJoiner(id: string) {
   const response = await fetch(`${apiUrl}/joiners/${id}`, {
+    credentials: "include",
     method: "DELETE",
   })
 

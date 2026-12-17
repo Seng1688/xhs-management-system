@@ -55,6 +55,14 @@ invitation email sending. When enabled, use the joiner list to save each
 person's email preference. **Send test email** uses `SMTP_FROM` as the sender
 and is available whenever SMTP is configured.
 
+In **Reminder schedule**, enter the number of calendar days before the visit
+and the time to send in Malaysia time. The API checks once a minute while the
+global switch is on. A new schedule starts when saved or when sending is
+enabled again. If the API is down at the scheduled time, it can catch up
+before the visit starts. It records SMTP acceptance per joiner and visit time.
+For new or changed visits, save them while signed in or approve them through
+the XHS Agent with the updated `xhs-agent` service.
+
 ## Publish the image
 
 To publish later, replace `registry.example.com/team` with your private registry

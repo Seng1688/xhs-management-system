@@ -1,8 +1,10 @@
 import {
   boolean,
+  integer,
   pgTable,
   primaryKey,
   text,
+  time,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core"
@@ -13,6 +15,11 @@ import { joiners } from "./joiners.js"
 const invitationEmailSettings = pgTable("invitation_email_settings", {
   id: text("id").primaryKey(),
   enabled: boolean("enabled").default(false).notNull(),
+  daysBefore: integer("days_before"),
+  sendTime: time("send_time", { precision: 0 }),
+  scheduleActiveSince: timestamp("schedule_active_since", {
+    withTimezone: true,
+  }),
 })
 
 const invitationEmailDeliveries = pgTable(
@@ -28,6 +35,7 @@ const invitationEmailDeliveries = pgTable(
       withTimezone: true,
     }).notNull(),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    retryAt: timestamp("retry_at", { withTimezone: true }),
   },
   (table) => [
     primaryKey({

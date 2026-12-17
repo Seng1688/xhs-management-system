@@ -1,5 +1,6 @@
 import { Router } from "express"
 
+import { requireSession } from "../auth/auth.controller.js"
 import {
   createJoinerController,
   deleteJoinerController,
@@ -10,8 +11,8 @@ import {
 const joinersRouter: ReturnType<typeof Router> = Router()
 
 joinersRouter.get("/", listJoinersController)
-joinersRouter.post("/", createJoinerController)
-joinersRouter.patch("/:id", updateJoinerController)
-joinersRouter.delete("/:id", deleteJoinerController)
+joinersRouter.post("/", requireSession, createJoinerController)
+joinersRouter.patch("/:id", requireSession, updateJoinerController)
+joinersRouter.delete("/:id", requireSession, deleteJoinerController)
 
 export { joinersRouter }

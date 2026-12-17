@@ -1,5 +1,6 @@
 import type { RequestHandler } from "express"
 
+import { canAuthorizeInvitationReminder } from "../auth/auth.controller.js"
 import {
   parseCreateInvitationDto,
   parseInvitationFilters,
@@ -45,7 +46,7 @@ const createInvitationController: RequestHandler = async (req, res, next) => {
       return
     }
 
-    const invitation = await createInvitation(parsed.data)
+    const invitation = await createInvitation(parsed.data, await canAuthorizeInvitationReminder(req))
 
     res.status(201).json({ invitation })
   } catch (error) {
@@ -69,7 +70,7 @@ const updateInvitationController: RequestHandler = async (req, res, next) => {
       return
     }
 
-    const invitation = await updateInvitation(id, parsed.data)
+    const invitation = await updateInvitation(id, parsed.data, await canAuthorizeInvitationReminder(req))
 
     if (!invitation) {
       res.status(404).json({ message: "Invitation not found." })

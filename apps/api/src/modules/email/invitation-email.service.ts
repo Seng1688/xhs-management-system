@@ -1,4 +1,16 @@
-import { and, asc, eq } from "drizzle-orm"
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  gte,
+  isNotNull,
+  isNull,
+  lte,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm"
 import { z } from "zod"
 
 import { db } from "../../db/client.js"
@@ -13,6 +25,14 @@ import { getConfiguredEmailSender, sendEmail } from "./email.service.js"
 
 const settingsId = "default"
 const recipientSchema = z.email()
+const timeZone = "Asia/Kuala_Lumpur"
+const retryDelayMs = 15 * 60_000
+const maxEmailsPerCheck = 30
+const deliveryKey = [
+  invitationEmailDeliveries.invitationId,
+  invitationEmailDeliveries.joinerId,
+  invitationEmailDeliveries.visitDatetime,
+]
 const joinerEmailFields = {
   id: joiners.id,
   name: joiners.name,
@@ -22,8 +42,14 @@ const joinerEmailFields = {
 const visitTime = new Intl.DateTimeFormat("en-MY", {
   dateStyle: "full",
   timeStyle: "short",
-  timeZone: "Asia/Kuala_Lumpur",
+  timeZone,
 })
+
+type InvitationEmailSchedule = { daysBefore: number; sendTime: string }
+type SavedSettings = Pick<
+  typeof invitationEmailSettings.$inferSelect,
+  "enabled" | "daysBefore" | "sendTime"
+>
 
 class InvitationEmailError extends Error {
   constructor(
@@ -36,15 +62,28 @@ class InvitationEmailError extends Error {
 
 async function getInvitationEmailSettings() {
   const [settings] = await db
-    .select({ enabled: invitationEmailSettings.enabled })
+    .select()
     .from(invitationEmailSettings)
     .where(eq(invitationEmailSettings.id, settingsId))
 
-  const from = getConfiguredEmailSender()
+  return formatSettings(settings, getConfiguredEmailSender())
+}
+
+function formatSettings(
+  settings: SavedSettings | undefined,
+  from: string | null
+) {
   return {
     enabled: settings?.enabled ?? false,
     smtpConfigured: Boolean(from),
     from,
+    schedule:
+      settings?.daysBefore != null && settings.sendTime
+        ? {
+            daysBefore: settings.daysBefore,
+            sendTime: settings.sendTime.slice(0, 5),
+          }
+        : null,
   }
 }
 
@@ -57,15 +96,47 @@ async function saveInvitationEmailSettings(enabled: boolean) {
     )
   }
 
-  await db
+  const [settings] = await db
     .insert(invitationEmailSettings)
     .values({ id: settingsId, enabled })
     .onConflictDoUpdate({
       target: invitationEmailSettings.id,
-      set: { enabled },
+      set: {
+        enabled,
+        scheduleActiveSince: sql`CASE WHEN ${enabled} AND NOT ${invitationEmailSettings.enabled}
+          THEN now() ELSE ${invitationEmailSettings.scheduleActiveSince} END`,
+      },
     })
+    .returning()
 
-  return { enabled, smtpConfigured: Boolean(from), from }
+  return formatSettings(settings, from)
+}
+
+async function saveInvitationEmailSchedule({
+  daysBefore,
+  sendTime,
+}: InvitationEmailSchedule) {
+  const [settings] = await db
+    .insert(invitationEmailSettings)
+    .values({
+      id: settingsId,
+      daysBefore,
+      sendTime,
+      scheduleActiveSince: sql`now()`,
+    })
+    .onConflictDoUpdate({
+      target: invitationEmailSettings.id,
+      set: {
+        daysBefore,
+        sendTime,
+        scheduleActiveSince: sql`CASE WHEN ${invitationEmailSettings.daysBefore} IS DISTINCT FROM ${daysBefore}
+          OR ${invitationEmailSettings.sendTime} IS DISTINCT FROM ${sendTime}::time
+          THEN now() ELSE ${invitationEmailSettings.scheduleActiveSince} END`,
+      },
+    })
+    .returning()
+
+  return formatSettings(settings, getConfiguredEmailSender())
 }
 
 function listInvitationEmailJoiners() {
@@ -176,47 +247,146 @@ async function sendInvitationEmails(invitationId: string, updatedAt: string) {
   }
 
   const result = { sent: 0, alreadySent: 0, failed: 0, unconfirmed: 0 }
-  const subject = `Visit invitation: ${shopName.replace(/[\r\n]+/g, " ")}`
-  const when = `${visitTime.format(visitDatetime)} (Malaysia time)`
-
   for (const recipient of recipients) {
-    const outcome = await sendToJoiner({
-      invitationId,
-      joinerId: recipient.id,
-      visitDatetime,
-      to: recipient.email.trim(),
-      subject,
-      text: [
-        `Hi ${recipient.name},`,
-        "",
-        `You’re invited to visit ${shopName}.`,
-        `When: ${when}`,
-        ...(address ? [`Where: ${address}`] : []),
-      ].join("\n"),
-    })
+    const outcome = await sendVisitEmail(
+      { invitationId, visitDatetime, shopName, address },
+      recipient
+    )
     result[outcome]++
   }
 
   return result
 }
 
-async function sendToJoiner({
-  invitationId,
-  joinerId,
-  visitDatetime,
-  to,
-  subject,
-  text,
-}: {
-  invitationId: string
-  joinerId: string
-  visitDatetime: Date
-  to: string
-  subject: string
-  text: string
-}) {
-  if (!recipientSchema.safeParse(to).success) return "failed"
+async function sendDueInvitationEmails(
+  signal: AbortSignal,
+  now = () => new Date()
+) {
+  if (!getConfiguredEmailSender()) return
+  if (
+    process.env.NODE_ENV === "production" &&
+    !process.env.AUTH_SESSION_SECRET?.trim()
+  )
+    return
 
+  // Use the local calendar date of the visit before subtracting reminder days.
+  const dueAt = sql<Date>`(((${invitations.visitDatetime} AT TIME ZONE ${timeZone})::date
+    - ${invitationEmailSettings.daysBefore}) + ${invitationEmailSettings.sendTime}) AT TIME ZONE ${timeZone}`
+
+  for (let sent = 0; sent < maxEmailsPerCheck && !signal.aborted; sent++) {
+    const checkedAt = now()
+    const [due] = await db
+      .select({
+        invitationId: invitations.id,
+        visitDatetime: invitations.visitDatetime,
+        shopName: invitations.shopName,
+        address: invitations.address,
+        recipient: { id: joiners.id, email: joiners.email, name: joiners.name },
+      })
+      .from(invitations)
+      .innerJoin(
+        invitationJoiners,
+        eq(invitationJoiners.invitationId, invitations.id)
+      )
+      .innerJoin(joiners, eq(joiners.id, invitationJoiners.joinerId))
+      .innerJoin(
+        invitationEmailSettings,
+        eq(invitationEmailSettings.id, settingsId)
+      )
+      .where(
+        and(
+          eq(invitationEmailSettings.enabled, true),
+          eq(invitations.status, "Scheduled"),
+          eq(invitations.emailReminderAuthorized, true),
+          eq(joiners.sendEmail, true),
+          gt(invitations.visitDatetime, checkedAt),
+          lte(dueAt, checkedAt),
+          gte(dueAt, invitationEmailSettings.scheduleActiveSince),
+          notExists(
+            db
+              .select({ joinerId: invitationEmailDeliveries.joinerId })
+              .from(invitationEmailDeliveries)
+              .where(
+                and(
+                  eq(invitationEmailDeliveries.invitationId, invitations.id),
+                  eq(invitationEmailDeliveries.joinerId, joiners.id),
+                  eq(
+                    invitationEmailDeliveries.visitDatetime,
+                    invitations.visitDatetime
+                  ),
+                  or(
+                    isNull(invitationEmailDeliveries.retryAt),
+                    gt(invitationEmailDeliveries.retryAt, checkedAt)
+                  )
+                )
+              )
+          )
+        )
+      )
+      .orderBy(asc(dueAt), asc(invitations.id), asc(joiners.id))
+      .limit(1)
+
+    if (!due?.visitDatetime || signal.aborted) break
+    await sendVisitEmail(
+      { ...due, visitDatetime: due.visitDatetime },
+      due.recipient,
+      checkedAt
+    )
+  }
+}
+
+function sendVisitEmail(
+  {
+    invitationId,
+    visitDatetime,
+    shopName,
+    address,
+  }: {
+    invitationId: string
+    visitDatetime: Date
+    shopName: string
+    address: string | null
+  },
+  recipient: { id: string; email: string; name: string },
+  scheduledAt?: Date
+) {
+  return sendToJoiner(
+    {
+      invitationId,
+      joinerId: recipient.id,
+      visitDatetime,
+      to: recipient.email.trim(),
+      subject: `Visit invitation: ${shopName.replace(/[\r\n]+/g, " ")}`,
+      text: [
+        `Hi ${recipient.name},`,
+        "",
+        `You’re invited to visit ${shopName}.`,
+        `When: ${visitTime.format(visitDatetime)} (Malaysia time)`,
+        ...(address ? [`Where: ${address}`] : []),
+      ].join("\n"),
+    },
+    scheduledAt
+  )
+}
+
+async function sendToJoiner(
+  {
+    invitationId,
+    joinerId,
+    visitDatetime,
+    to,
+    subject,
+    text,
+  }: {
+    invitationId: string
+    joinerId: string
+    visitDatetime: Date
+    to: string
+    subject: string
+    text: string
+  },
+  scheduledAt?: Date
+) {
   const record = and(
     eq(invitationEmailDeliveries.invitationId, invitationId),
     eq(invitationEmailDeliveries.joinerId, joinerId),
@@ -225,7 +395,16 @@ async function sendToJoiner({
   const [claim] = await db
     .insert(invitationEmailDeliveries)
     .values({ invitationId, joinerId, visitDatetime })
-    .onConflictDoNothing()
+    .onConflictDoUpdate({
+      target: deliveryKey,
+      set: { retryAt: null },
+      setWhere: and(
+        isNull(invitationEmailDeliveries.acceptedAt),
+        scheduledAt
+          ? lte(invitationEmailDeliveries.retryAt, scheduledAt)
+          : isNotNull(invitationEmailDeliveries.retryAt)
+      ),
+    })
     .returning({ joinerId: invitationEmailDeliveries.joinerId })
 
   if (!claim) {
@@ -236,16 +415,27 @@ async function sendToJoiner({
     return existing?.acceptedAt ? "alreadySent" : "unconfirmed"
   }
 
-  try {
-    await sendEmail({ to, subject, text })
-  } catch (error) {
-    // A dropped connection can happen after acceptance. Keep the claim unless
-    // the error confirms the mail server did not accept the message.
-    if (canRetry(error)) {
-      await db.delete(invitationEmailDeliveries).where(record)
-      return "failed"
+  let rejected = !recipientSchema.safeParse(to).success
+  if (!rejected) {
+    try {
+      await sendEmail({ to, subject, text })
+    } catch (error) {
+      // Keep the claim when SMTP may have accepted the message before a disconnect.
+      if (!canRetry(error)) return "unconfirmed"
+      rejected = true
     }
-    return "unconfirmed"
+  }
+
+  if (rejected) {
+    if (scheduledAt) {
+      await db
+        .update(invitationEmailDeliveries)
+        .set({ retryAt: new Date(scheduledAt.getTime() + retryDelayMs) })
+        .where(record)
+    } else {
+      await db.delete(invitationEmailDeliveries).where(record)
+    }
+    return "failed"
   }
 
   await db
@@ -273,7 +463,9 @@ export {
   InvitationEmailError,
   listInvitationEmailJoiners,
   saveJoinerEmailPreference,
+  saveInvitationEmailSchedule,
   saveInvitationEmailSettings,
+  sendDueInvitationEmails,
   sendInvitationEmails,
   sendInvitationTestEmail,
 }

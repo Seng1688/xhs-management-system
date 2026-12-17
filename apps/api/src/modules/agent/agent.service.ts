@@ -2,6 +2,7 @@ import { MastraClient, MastraClientError } from "@mastra/client-js"
 import type { Response } from "express"
 import { z } from "zod"
 
+import { createInvitationApprovalToken } from "../auth/auth.service.js"
 import { findInvitationIdentity } from "../invitations/invitations.service.js"
 import { listJoiners } from "../joiners/joiners.service.js"
 import {
@@ -321,7 +322,10 @@ async function decideApproval(
 
   const params = { runId: input.runId, toolCallId: input.toolCallId }
   return input.decision === "approve"
-    ? agent.approveToolCall(params)
+    ? agent.approveToolCall({
+        ...params,
+        requestContext: { xhsInvitationApprovalToken: createInvitationApprovalToken() },
+      })
     : agent.declineToolCall(params)
 }
 

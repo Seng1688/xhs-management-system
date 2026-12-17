@@ -104,6 +104,7 @@ async function getInvitations(filters: InvitationFilters = {}) {
 
 async function createInvitation(input: InvitationInput) {
   const response = await fetch(`${apiUrl}/invitations`, {
+    credentials: "include",
     body: JSON.stringify(normalizeInvitationInput(input)),
     headers: {
       "Content-Type": "application/json",
@@ -120,6 +121,7 @@ async function createInvitation(input: InvitationInput) {
 
 async function updateInvitation(id: string, input: InvitationUpdate) {
   const response = await fetch(`${apiUrl}/invitations/${id}`, {
+    credentials: "include",
     body: JSON.stringify(normalizeInvitationInput(input)),
     headers: {
       "Content-Type": "application/json",

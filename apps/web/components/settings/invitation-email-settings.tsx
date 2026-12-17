@@ -1,6 +1,6 @@
 "use client"
 
-import { Mail } from "lucide-react"
+import { Mail, Save } from "lucide-react"
 import { useState } from "react"
 
 import {
@@ -9,6 +9,7 @@ import {
   useSaveInvitationEmailSettings,
   useSaveJoinerEmailPreference,
   useSendInvitationTestEmail,
+  type InvitationEmailSchedule,
 } from "@/hooks/use-invitation-email"
 import { Button } from "@workspace/ui/components/button"
 
@@ -34,7 +35,9 @@ function InvitationEmailSettings() {
     )
   }
 
-  const { enabled, from, smtpConfigured } = settings.data
+  const { enabled, from, smtpConfigured, schedule } = settings.data
+  const changingToggle =
+    save.variables !== undefined && "enabled" in save.variables
 
   return (
     <div className="space-y-5">
@@ -50,19 +53,110 @@ function InvitationEmailSettings() {
         <EmailToggle
           label="Invitation email sending"
           checked={enabled}
-          pending={save.isPending}
-          disabled={!smtpConfigured && !enabled}
-          onClick={() => save.mutate(!enabled)}
+          pending={save.isPending && changingToggle}
+          disabled={save.isPending || (!smtpConfigured && !enabled)}
+          onClick={() => save.mutate({ enabled: !enabled })}
         />
       </div>
-      {save.error ? (
+      {save.error && changingToggle ? (
         <p role="alert" className="text-sm text-destructive">
           {save.error.message}
         </p>
       ) : null}
+      <InvitationEmailScheduleForm
+        key={
+          schedule
+            ? `${schedule.daysBefore}-${schedule.sendTime}`
+            : "new-schedule"
+        }
+        schedule={schedule}
+        disabled={save.isPending}
+        saving={save.isPending && !changingToggle}
+        error={changingToggle ? undefined : save.error?.message}
+        onSave={(schedule) => save.mutate(schedule)}
+      />
       {enabled ? <InvitationEmailJoiners /> : null}
       <InvitationEmailTest from={from} />
     </div>
+  )
+}
+
+function InvitationEmailScheduleForm({
+  schedule,
+  disabled,
+  saving,
+  error,
+  onSave,
+}: {
+  schedule: InvitationEmailSchedule | null
+  disabled: boolean
+  saving: boolean
+  error?: string
+  onSave: (schedule: InvitationEmailSchedule) => void
+}) {
+  const [daysBefore, setDaysBefore] = useState(
+    String(schedule?.daysBefore ?? 1)
+  )
+  const [sendTime, setSendTime] = useState(schedule?.sendTime ?? "09:00")
+  const days = Number(daysBefore)
+  const changed =
+    days !== schedule?.daysBefore || sendTime !== schedule?.sendTime
+  const canSave = !disabled && changed && daysBefore !== "" && sendTime !== ""
+
+  return (
+    <section className="space-y-3 border-t pt-5">
+      <h2 className="text-sm font-medium">Reminder schedule</h2>
+      <p className="text-sm text-muted-foreground">
+        Times use Malaysia time. Set 0 days to send on the visit day, before the
+        visit starts.
+      </p>
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (canSave) onSave({ daysBefore: days, sendTime })
+        }}
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="grid min-w-0 gap-1 text-sm font-medium">
+            Days before
+            <input
+              className={inputClassName}
+              disabled={disabled}
+              type="number"
+              min={0}
+              max={365}
+              step={1}
+              required
+              value={daysBefore}
+              onChange={(event) => setDaysBefore(event.target.value)}
+            />
+          </label>
+          <label className="grid min-w-0 gap-1 text-sm font-medium">
+            Sending time
+            <input
+              className={inputClassName}
+              disabled={disabled}
+              type="time"
+              required
+              value={sendTime}
+              onChange={(event) => setSendTime(event.target.value)}
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {error ? (
+            <p role="alert" className="mr-auto text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <Button disabled={!canSave} type="submit">
+            <Save aria-hidden="true" />
+            {saving ? "Saving…" : "Save schedule"}
+          </Button>
+        </div>
+      </form>
+    </section>
   )
 }
 
@@ -145,7 +239,7 @@ function InvitationEmailTest({ from }: { from: string | null }) {
           <label className="grid min-w-0 gap-1 text-sm font-medium">
             To
             <input
-              className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
+              className={inputClassName}
               disabled={send.isPending}
               maxLength={254}
               onChange={(event) => setTo(event.target.value)}
@@ -226,5 +320,8 @@ function EmailSettingsError({
     </div>
   )
 }
+
+const inputClassName =
+  "h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
 
 export { InvitationEmailSettings }

@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
+type InvitationEmailSchedule = { daysBefore: number; sendTime: string }
 type InvitationEmailSettings = {
   enabled: boolean
   smtpConfigured: boolean
   from: string | null
+  schedule: InvitationEmailSchedule | null
 }
 type JoinerEmailPreference = {
   id: string
@@ -47,12 +49,15 @@ function useInvitationEmailSettings() {
 function useSaveInvitationEmailSettings() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (enabled: boolean) =>
-      emailRequest<InvitationEmailSettings>("/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled }),
-      }),
+    mutationFn: (input: { enabled: boolean } | InvitationEmailSchedule) =>
+      emailRequest<InvitationEmailSettings>(
+        "enabled" in input ? "/settings" : "/schedule",
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        }
+      ),
     onSuccess: async (settings) => {
       await queryClient.cancelQueries({ queryKey: settingsKey })
       queryClient.setQueryData(settingsKey, settings)
@@ -107,6 +112,7 @@ function useSendInvitationTestEmail() {
 }
 
 export {
+  type InvitationEmailSchedule,
   useInvitationEmailJoiners,
   useInvitationEmailSettings,
   useSaveInvitationEmailSettings,

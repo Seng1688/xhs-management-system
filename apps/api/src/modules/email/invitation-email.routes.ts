@@ -7,6 +7,7 @@ import {
   getInvitationEmailSettings,
   InvitationEmailError,
   listInvitationEmailJoiners,
+  saveInvitationEmailSchedule,
   saveJoinerEmailPreference,
   saveInvitationEmailSettings,
   sendInvitationEmails,
@@ -15,6 +16,15 @@ import {
 
 const invitationEmailRouter: ReturnType<typeof Router> = Router()
 const settingsSchema = z.strictObject({ enabled: z.boolean() })
+const scheduleSchema = z.strictObject({
+  daysBefore: z.number().int().min(0).max(365),
+  sendTime: z
+    .string()
+    .regex(
+      /^(?:[01]\d|2[0-3]):[0-5]\d$/,
+      "Enter a sending time in HH:mm format."
+    ),
+})
 const joinerPreferenceSchema = z.strictObject({ sendEmail: z.boolean() })
 const testEmailSchema = z.strictObject({
   to: z
@@ -59,6 +69,16 @@ invitationEmailRouter.put("/settings", requireJson, async (req, res) => {
   }
 
   res.json(await saveInvitationEmailSettings(parsed.data.enabled))
+})
+
+invitationEmailRouter.put("/schedule", requireJson, async (req, res) => {
+  const parsed = parseDto(scheduleSchema, req.body)
+  if (!parsed.ok) {
+    res.status(400).json({ message: parsed.message })
+    return
+  }
+
+  res.json(await saveInvitationEmailSchedule(parsed.data))
 })
 
 invitationEmailRouter.get("/joiners", async (_req, res) => {

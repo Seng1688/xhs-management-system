@@ -1,4 +1,4 @@
-import { pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core"
+import { boolean, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core"
 
 const visitTypes = ["F&B", "Service", "Product"] as const
 const contactRoles = ["Agent", "Owner", "Other"] as const
@@ -23,6 +23,7 @@ const invitations = pgTable("invitations", {
   contactNumber: text("contact_number"),
   status: invitationStatusEnum("status").default("Pending Review").notNull(),
   visitDatetime: timestamp("visit_datetime", { withTimezone: true }),
+  emailReminderAuthorized: boolean("email_reminder_authorized").default(false).notNull(),
   compensation: text("compensation"),
   remarks: text("remarks"),
   rawTextBackup: text("raw_text_backup"),

@@ -82,11 +82,11 @@ async function createInvitation({
   aiAnalysisSessionId,
   invitation: data,
   joinerIds,
-}: CreateInvitationDto) {
+}: CreateInvitationDto, emailReminderAuthorized = false) {
   const invitation = await db.transaction(async (tx) => {
     const [createdInvitation] = await tx
       .insert(invitations)
-      .values(data)
+      .values({ ...data, emailReminderAuthorized })
       .returning()
 
     if (!createdInvitation) {
@@ -118,13 +118,15 @@ async function createInvitation({
 
 async function updateInvitation(
   id: string,
-  { invitation: data, joinerIds }: UpdateInvitationDto
+  { invitation: data, joinerIds }: UpdateInvitationDto,
+  emailReminderAuthorized = false
 ): Promise<InvitationWithJoiners | undefined> {
   const invitation = await db.transaction(async (tx) => {
     const [updatedInvitation] = await tx
       .update(invitations)
       .set({
         ...data,
+        emailReminderAuthorized,
         updatedAt: new Date(),
       })
       .where(eq(invitations.id, id))

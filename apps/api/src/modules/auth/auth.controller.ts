@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express"
+import type { Request, RequestHandler } from "express"
 
 import { parseLoginDto } from "./auth.dto.js"
 import {
@@ -7,6 +7,7 @@ import {
   loginUser,
   sessionCookieName,
   sessionMaxAgeMs,
+  verifyInvitationApprovalToken,
   verifySessionToken,
 } from "./auth.service.js"
 
@@ -42,7 +43,7 @@ const loginController: RequestHandler = async (req, res, next) => {
 
 const requireSession: RequestHandler = async (req, res, next) => {
   try {
-    const session = verifySessionToken(getCookie(req.headers.cookie, sessionCookieName))
+    const session = readSession(req)
 
     if (!session) {
       res.status(401).json({ message: "Not authenticated." })
@@ -62,6 +63,19 @@ const requireSession: RequestHandler = async (req, res, next) => {
   } catch (error) {
     next(error)
   }
+}
+
+async function canAuthorizeInvitationReminder(req: Request) {
+  if (process.env.NODE_ENV === "production" && !process.env.AUTH_SESSION_SECRET?.trim()) return false
+  const approval = req.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1]
+  if (approval && verifyInvitationApprovalToken(approval)) return true
+
+  const session = readSession(req)
+  return session !== null && (await getUserById(session.userId)) !== null
+}
+
+function readSession(req: Request) {
+  return verifySessionToken(getCookie(req.headers.cookie, sessionCookieName))
 }
 
 const meController: RequestHandler = (_req, res) => {
@@ -106,4 +120,4 @@ function getCookieOptions() {
   }
 }
 
-export { loginController, logoutController, meController, requireSession }
+export { canAuthorizeInvitationReminder, loginController, logoutController, meController, requireSession }
