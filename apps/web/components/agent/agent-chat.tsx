@@ -36,6 +36,7 @@ import { useToast } from "@workspace/ui/components/toast"
 import { cn } from "@workspace/ui/lib/utils"
 
 import bearAvatar from "./assistant-bear.webp"
+import { AssistantMarkdown } from "./assistant-markdown"
 
 const emptyChat: ChatState = { messages: [], approvals: [] }
 const messageLimit = 8000
@@ -349,7 +350,12 @@ function AgentChat() {
                 )}
               >
                 {message.role === "assistant" ? <AssistantAvatar /> : null}
-                <div className="max-w-[60%] min-w-0">
+                <div
+                  className={cn(
+                    "min-w-0",
+                    message.role === "user" ? "max-w-[60%]" : "max-w-2xl"
+                  )}
+                >
                   {message.role === "user" ? (
                     <div
                       className={cn(
@@ -360,15 +366,8 @@ function AgentChat() {
                       {message.text}
                     </div>
                   ) : (
-                    <div
-                      className={cn(
-                        bubbleStyles,
-                        "space-y-2 bg-muted/60 [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:overflow-x-auto [&_ul]:list-disc [&_ul]:pl-5"
-                      )}
-                    >
-                      <Markdown disallowedElements={["img"]}>
-                        {message.text}
-                      </Markdown>
+                    <div className={cn(bubbleStyles, "bg-muted/60")}>
+                      <AssistantMarkdown text={message.text} />
                     </div>
                   )}
                   <footer
