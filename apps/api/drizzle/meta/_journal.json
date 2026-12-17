@@ -78,6 +78,13 @@
       "when": 1797427657087,
       "tag": "0010_agent_default_joiners",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797511286571,
+      "tag": "0011_invitation_email",
+      "breakpoints": true
     }
   ]
 }

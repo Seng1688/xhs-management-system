@@ -3,6 +3,7 @@
 import { Save } from "lucide-react"
 import { useState } from "react"
 
+import { InvitationEmailSettings } from "@/components/settings/invitation-email-settings"
 import {
   useAssistantSettings,
   useUpdateAssistantSettingsMutation,
@@ -35,6 +36,9 @@ function SettingsPage() {
           <Tabs.Trigger className={tabClassName} value="content-assistant">
             Content assistant
           </Tabs.Trigger>
+          <Tabs.Trigger className={tabClassName} value="invitation-emails">
+            Invitation emails
+          </Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content
           className={panelClassName}
@@ -49,6 +53,9 @@ function SettingsPage() {
           value="content-assistant"
         >
           <ContentAssistantSettings />
+        </Tabs.Content>
+        <Tabs.Content className={panelClassName} value="invitation-emails">
+          <InvitationEmailSettings />
         </Tabs.Content>
       </Tabs.Root>
     </main>

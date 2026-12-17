@@ -1,6 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
+  "globalPassThroughEnv": ["SMTP_*"],
   "globalEnv": [
     "AZURE_OPENAI_API_KEY",
     "AZURE_OPENAI_ENDPOINT",

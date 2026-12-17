@@ -25,6 +25,38 @@ the image does not run them on startup.
 Check the running API with `curl http://localhost:4000/health`; use `/health/db`
 to check its database connection.
 
+## Send email
+
+Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM` in
+`apps/api/.env` for local use or pass them into the API container in production.
+`SMTP_FROM` is the sender address authorized by your provider. Port 587 uses
+STARTTLS and port 465 uses TLS from the start. Leave both credentials empty
+when using a relay that accepts unauthenticated TLS connections.
+
+From the workspace root, send a test message to an address you control.
+
+```sh
+pnpm --filter api email:send you@example.com "XHS email test" "Hello from XHS."
+```
+
+Inside the API container, run the compiled command with the same arguments.
+
+```sh
+node dist/modules/email/email.cli.js you@example.com "XHS email test" "Hello from XHS."
+```
+
+API modules can call `sendEmail({ to, subject, text })` and can include `html`
+alongside the plain-text body. A successful call returns the message ID after
+the server accepts it.
+
+Apply the database migrations to use **Settings → Invitation emails**. In
+production, set `AUTH_SESSION_SECRET` on the API. The global switch controls
+invitation email sending. When enabled, use the joiner list to save each
+person's email preference. **Send test email** uses `SMTP_FROM` as the sender
+and is available whenever SMTP is configured.
+
+## Publish the image
+
 To publish later, replace `registry.example.com/team` with your private registry
 and namespace:
 

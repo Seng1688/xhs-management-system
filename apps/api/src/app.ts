@@ -7,6 +7,7 @@ import { agentRouter } from "./modules/agent/agent.routes.js"
 import { aiRouter } from "./modules/ai/ai.routes.js"
 import { authRouter } from "./modules/auth/auth.routes.js"
 import { contentRouter } from "./modules/content/content.routes.js"
+import { invitationEmailRouter } from "./modules/email/invitation-email.routes.js"
 import { invitationsRouter } from "./modules/invitations/invitations.routes.js"
 import { joinersRouter } from "./modules/joiners/joiners.routes.js"
 import { meRouter } from "./modules/me/me.routes.js"
@@ -28,6 +29,7 @@ app.use("/agent", agentRouter)
 app.use("/ai", aiRouter)
 app.use("/auth", authRouter)
 app.use("/content", contentRouter)
+app.use("/invitation-email", invitationEmailRouter)
 app.use("/invitations", invitationsRouter)
 app.use("/joiners", joinersRouter)
 app.use("/me", meRouter)

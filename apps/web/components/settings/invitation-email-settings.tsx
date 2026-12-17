@@ -1,0 +1,230 @@
+"use client"
+
+import { Mail } from "lucide-react"
+import { useState } from "react"
+
+import {
+  useInvitationEmailJoiners,
+  useInvitationEmailSettings,
+  useSaveInvitationEmailSettings,
+  useSaveJoinerEmailPreference,
+  useSendInvitationTestEmail,
+} from "@/hooks/use-invitation-email"
+import { Button } from "@workspace/ui/components/button"
+
+const defaultTestRecipient = "yongseng1688@gmail.com"
+
+function InvitationEmailSettings() {
+  const settings = useInvitationEmailSettings()
+  const save = useSaveInvitationEmailSettings()
+
+  if (settings.isPending) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading email settings…
+      </p>
+    )
+  }
+  if (!settings.data) {
+    return (
+      <EmailSettingsError
+        message={settings.error.message}
+        retry={() => void settings.refetch()}
+      />
+    )
+  }
+
+  const { enabled, from, smtpConfigured } = settings.data
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-medium">Invitation email sending</h2>
+          {!smtpConfigured ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Set the API’s SMTP settings to enable sending.
+            </p>
+          ) : null}
+        </div>
+        <EmailToggle
+          label="Invitation email sending"
+          checked={enabled}
+          pending={save.isPending}
+          disabled={!smtpConfigured && !enabled}
+          onClick={() => save.mutate(!enabled)}
+        />
+      </div>
+      {save.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {save.error.message}
+        </p>
+      ) : null}
+      {enabled ? <InvitationEmailJoiners /> : null}
+      <InvitationEmailTest from={from} />
+    </div>
+  )
+}
+
+function InvitationEmailJoiners() {
+  const query = useInvitationEmailJoiners()
+  const save = useSaveJoinerEmailPreference()
+
+  return (
+    <section className="space-y-3 border-t pt-5">
+      <h2 className="text-sm font-medium">Joiners</h2>
+      {query.data ? (
+        query.data.joiners.length > 0 ? (
+          <ul className="divide-y rounded-md border">
+            {query.data.joiners.map((joiner) => (
+              <li
+                key={joiner.id}
+                className="flex items-center justify-between gap-3 p-3"
+              >
+                <div className="min-w-0 wrap-anywhere">
+                  <p className="text-sm font-medium">{joiner.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {joiner.email}
+                  </p>
+                </div>
+                <EmailToggle
+                  label={`Invitation emails for ${joiner.name}`}
+                  checked={joiner.sendEmail}
+                  pending={save.isPending && save.variables.id === joiner.id}
+                  disabled={save.isPending}
+                  onClick={() =>
+                    save.mutate({ id: joiner.id, sendEmail: !joiner.sendEmail })
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">No joiners yet.</p>
+        )
+      ) : query.isError ? (
+        <EmailSettingsError
+          message={query.error.message}
+          retry={() => void query.refetch()}
+        />
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading joiners…
+        </p>
+      )}
+      {save.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {save.error.message}
+        </p>
+      ) : null}
+    </section>
+  )
+}
+
+function InvitationEmailTest({ from }: { from: string | null }) {
+  const [to, setTo] = useState(defaultTestRecipient)
+  const send = useSendInvitationTestEmail()
+
+  return (
+    <section className="space-y-3 border-t pt-5">
+      <h2 className="text-sm font-medium">Test email</h2>
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (from && to.trim() && !send.isPending) send.mutate(to.trim())
+        }}
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <p className="text-sm font-medium">From</p>
+            <p className="flex min-h-10 items-center rounded-md border bg-muted/40 px-3 py-2 text-sm wrap-anywhere">
+              {from ?? "SMTP sender unavailable"}
+            </p>
+          </div>
+          <label className="grid min-w-0 gap-1 text-sm font-medium">
+            To
+            <input
+              className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
+              disabled={send.isPending}
+              maxLength={254}
+              onChange={(event) => setTo(event.target.value)}
+              required
+              type="email"
+              value={to}
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {send.data ? (
+            <p role="status" className="mr-auto min-w-0 text-sm wrap-anywhere">
+              SMTP accepted the test email to {send.data.to}.
+            </p>
+          ) : null}
+          {send.error ? (
+            <p role="alert" className="mr-auto text-sm text-destructive">
+              {send.error.message}
+            </p>
+          ) : null}
+          <Button
+            disabled={!from || !to.trim() || send.isPending}
+            type="submit"
+          >
+            <Mail aria-hidden="true" />
+            {send.isPending ? "Sending…" : "Send test email"}
+          </Button>
+        </div>
+      </form>
+    </section>
+  )
+}
+
+function EmailToggle({
+  label,
+  checked,
+  pending,
+  disabled,
+  onClick,
+}: {
+  label: string
+  checked: boolean
+  pending?: boolean
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <Button
+      aria-checked={checked}
+      aria-label={label}
+      className="min-w-16"
+      disabled={pending || disabled}
+      onClick={onClick}
+      role="switch"
+      type="button"
+      variant={checked ? "default" : "outline"}
+    >
+      {pending ? "Saving…" : checked ? "On" : "Off"}
+    </Button>
+  )
+}
+
+function EmailSettingsError({
+  message,
+  retry,
+}: {
+  message: string
+  retry: () => void
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <p role="alert" className="text-sm text-destructive">
+        {message}
+      </p>
+      <Button type="button" variant="outline" onClick={retry}>
+        Try again
+      </Button>
+    </div>
+  )
+}
+
+export { InvitationEmailSettings }
