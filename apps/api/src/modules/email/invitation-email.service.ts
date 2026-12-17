@@ -235,7 +235,20 @@ function emailErrorDetails(error: unknown) {
       ? error.responseCode
       : undefined
 
-  return { code, responseCode }
+  const command =
+    "command" in error &&
+    typeof error.command === "string" &&
+    /^[A-Z0-9_ -]{1,24}$/.test(error.command)
+      ? error.command
+      : undefined
+  const timeoutType =
+    "timeoutType" in error &&
+    typeof error.timeoutType === "string" &&
+    /^[A-Z0-9_]{1,24}$/.test(error.timeoutType)
+      ? error.timeoutType
+      : undefined
+
+  return { code, responseCode, command, timeoutType }
 }
 
 function smtpFailureMessage({
@@ -496,8 +509,16 @@ async function sendToJoiner(
     try {
       await sendEmail(message)
     } catch (error) {
+      const retryable = canRetry(error)
+      if (scheduledAt) {
+        console.error("Scheduled invitation email SMTP failed", {
+          invitationId,
+          ...emailErrorDetails(error),
+          retryable,
+        })
+      }
       // Keep the claim when SMTP may have accepted the message before a disconnect.
-      if (!canRetry(error)) return "unconfirmed"
+      if (!retryable) return "unconfirmed"
       rejected = true
     }
   }
@@ -527,11 +548,15 @@ function canRetry(error: unknown) {
     return error.responseCode >= 400 && error.responseCode < 600
   }
   if ("syscall" in error && error.syscall === "connect") return true
-  return (
-    "code" in error &&
-    typeof error.code === "string" &&
-    ["EDNS", "ETLS", "EAUTH", "ENOAUTH", "EENVELOPE"].includes(error.code)
-  )
+  if (!("code" in error) || typeof error.code !== "string") return false
+  if (error.code === "ETIMEDOUT" && "timeoutType" in error) {
+    return (
+      error.timeoutType === "CONNECT_TIMEOUT" ||
+      error.timeoutType === "GREETING_TIMEOUT" ||
+      error.timeoutType === "UPGRADE_TIMEOUT"
+    )
+  }
+  return ["EDNS", "ETLS", "EAUTH", "ENOAUTH", "EENVELOPE"].includes(error.code)
 }
 
 export {
