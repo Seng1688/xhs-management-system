@@ -54,7 +54,10 @@ function SettingsPage() {
         >
           <ContentAssistantSettings />
         </Tabs.Content>
-        <Tabs.Content className={panelClassName} value="invitation-emails">
+        <Tabs.Content
+          className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          value="invitation-emails"
+        >
           <InvitationEmailSettings />
         </Tabs.Content>
       </Tabs.Root>

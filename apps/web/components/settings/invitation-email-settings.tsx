@@ -1,6 +1,13 @@
 "use client"
 
-import { Mail, Save } from "lucide-react"
+import {
+  CalendarClock,
+  Mail,
+  MapPin,
+  Save,
+  Send,
+  UsersRound,
+} from "lucide-react"
 import { useState } from "react"
 
 import {
@@ -12,8 +19,13 @@ import {
   type InvitationEmailSchedule,
 } from "@/hooks/use-invitation-email"
 import { Button } from "@workspace/ui/components/button"
+import { Tabs } from "@workspace/ui/components/tabs"
 
 const defaultTestRecipient = "yongseng1688@gmail.com"
+const emailTabClassName =
+  "flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-md px-2 py-2 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+const emailPanelClassName =
+  "min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=inactive]:hidden"
 
 function InvitationEmailSettings() {
   const settings = useInvitationEmailSettings()
@@ -45,52 +57,112 @@ function InvitationEmailSettings() {
     save.variables !== undefined && "directionsOrigin" in save.variables
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-medium">Invitation email sending</h2>
-          {!smtpConfigured ? (
-            <p className="mt-1 text-sm text-muted-foreground">
-              Set the API’s SMTP settings to enable sending.
+    <div className="space-y-4 sm:space-y-5">
+      <section className="space-y-3 rounded-xl border bg-card p-4 sm:px-6 sm:py-5">
+        <div className="flex items-center gap-3">
+          <span className="hidden size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary min-[400px]:grid">
+            <Mail className="size-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-heading text-base font-semibold">
+              Invitation email sending
+            </h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {smtpConfigured
+                ? "Send scheduled reminders to opted-in joiners."
+                : "Configure SMTP on the API to turn on sending."}
             </p>
-          ) : null}
+          </div>
+          <EmailToggle
+            label="Invitation email sending"
+            checked={enabled}
+            pending={save.isPending && changingToggle}
+            disabled={save.isPending || (!smtpConfigured && !enabled)}
+            onClick={() => save.mutate({ enabled: !enabled })}
+          />
         </div>
-        <EmailToggle
-          label="Invitation email sending"
-          checked={enabled}
-          pending={save.isPending && changingToggle}
-          disabled={save.isPending || (!smtpConfigured && !enabled)}
-          onClick={() => save.mutate({ enabled: !enabled })}
-        />
-      </div>
-      {save.error && changingToggle ? (
-        <p role="alert" className="text-sm text-destructive">
-          {save.error.message}
-        </p>
-      ) : null}
-      <InvitationEmailScheduleForm
-        key={
-          schedule
-            ? `${schedule.daysBefore}-${schedule.sendTime}`
-            : "new-schedule"
-        }
-        schedule={schedule}
-        disabled={save.isPending}
-        saving={save.isPending && changingSchedule}
-        error={changingSchedule ? save.error?.message : undefined}
-        onSave={(schedule) => save.mutate(schedule)}
-      />
-      <InvitationDirectionsForm
-        key={directionsOrigin}
-        directionsOrigin={directionsOrigin}
-        disabled={save.isPending}
-        saving={save.isPending && changingDirections}
-        saved={save.isSuccess && changingDirections}
-        error={changingDirections ? save.error?.message : undefined}
-        onSave={(directionsOrigin) => save.mutate({ directionsOrigin })}
-      />
-      {enabled ? <InvitationEmailJoiners /> : null}
-      <InvitationEmailTest from={from} />
+        {save.error && changingToggle ? (
+          <p role="alert" className="text-sm text-destructive">
+            {save.error.message}
+          </p>
+        ) : null}
+      </section>
+
+      <Tabs.Root
+        className="rounded-xl border bg-card p-4 sm:p-6"
+        defaultValue="schedule"
+      >
+        <Tabs.List
+          aria-label="Invitation email sections"
+          className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1 sm:mb-6 sm:grid-cols-4"
+        >
+          <Tabs.Trigger className={emailTabClassName} value="schedule">
+            <CalendarClock className="size-4 shrink-0" aria-hidden="true" />
+            Schedule
+          </Tabs.Trigger>
+          <Tabs.Trigger className={emailTabClassName} value="joiners">
+            <UsersRound className="size-4 shrink-0" aria-hidden="true" />
+            Joiners
+          </Tabs.Trigger>
+          <Tabs.Trigger className={emailTabClassName} value="directions">
+            <MapPin className="size-4 shrink-0" aria-hidden="true" />
+            Directions
+          </Tabs.Trigger>
+          <Tabs.Trigger className={emailTabClassName} value="test">
+            <Send className="size-4 shrink-0" aria-hidden="true" />
+            Test email
+          </Tabs.Trigger>
+        </Tabs.List>
+        <Tabs.Content
+          className={emailPanelClassName}
+          forceMount
+          value="schedule"
+        >
+          <InvitationEmailScheduleForm
+            key={
+              schedule
+                ? `${schedule.daysBefore}-${schedule.sendTime}`
+                : "new-schedule"
+            }
+            schedule={schedule}
+            disabled={save.isPending}
+            saving={save.isPending && changingSchedule}
+            error={changingSchedule ? save.error?.message : undefined}
+            onSave={(schedule) => save.mutate(schedule)}
+          />
+        </Tabs.Content>
+        <Tabs.Content
+          className={emailPanelClassName}
+          forceMount
+          value="joiners"
+        >
+          {enabled ? (
+            <InvitationEmailJoiners />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Turn on invitation email sending to manage joiner preferences.
+            </p>
+          )}
+        </Tabs.Content>
+        <Tabs.Content
+          className={emailPanelClassName}
+          forceMount
+          value="directions"
+        >
+          <InvitationDirectionsForm
+            key={directionsOrigin}
+            directionsOrigin={directionsOrigin}
+            disabled={save.isPending}
+            saving={save.isPending && changingDirections}
+            saved={save.isSuccess && changingDirections}
+            error={changingDirections ? save.error?.message : undefined}
+            onSave={(directionsOrigin) => save.mutate({ directionsOrigin })}
+          />
+        </Tabs.Content>
+        <Tabs.Content className={emailPanelClassName} forceMount value="test">
+          <InvitationEmailTest from={from} />
+        </Tabs.Content>
+      </Tabs.Root>
     </div>
   )
 }
@@ -118,20 +190,22 @@ function InvitationEmailScheduleForm({
   const canSave = !disabled && changed && daysBefore !== "" && sendTime !== ""
 
   return (
-    <section className="space-y-3 border-t pt-5">
-      <h2 className="text-sm font-medium">Reminder schedule</h2>
-      <p className="text-sm text-muted-foreground">
-        Times use Malaysia time. Set 0 days to send on the visit day, before the
-        visit starts.
-      </p>
+    <section className="space-y-5">
+      <div className="space-y-1">
+        <h2 className={sectionHeadingClassName}>Reminder schedule</h2>
+        <p className="text-sm text-muted-foreground">
+          Times use Malaysia time. Set 0 days to send on the visit day, before
+          the visit starts.
+        </p>
+      </div>
       <form
-        className="space-y-3"
+        className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault()
           if (canSave) onSave({ daysBefore: days, sendTime })
         }}
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="grid min-w-0 gap-1 text-sm font-medium">
             Days before
             <input
@@ -158,7 +232,7 @@ function InvitationEmailScheduleForm({
             />
           </label>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className={formActionsClassName}>
           {error ? (
             <p role="alert" className="mr-auto text-sm text-destructive">
               {error}
@@ -194,14 +268,16 @@ function InvitationDirectionsForm({
   const canSave = !disabled && origin.length > 0 && origin !== directionsOrigin
 
   return (
-    <section className="space-y-3 border-t pt-5">
-      <h2 className="text-sm font-medium">Google Maps directions</h2>
-      <p className="text-sm text-muted-foreground">
-        The invitation email links to a driving route from this starting point
-        to the shop.
-      </p>
+    <section className="space-y-5">
+      <div className="space-y-1">
+        <h2 className={sectionHeadingClassName}>Google Maps directions</h2>
+        <p className="text-sm text-muted-foreground">
+          The invitation email links to a driving route from this starting point
+          to the shop.
+        </p>
+      </div>
       <form
-        className="space-y-3"
+        className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault()
           if (canSave) onSave(origin)
@@ -218,7 +294,7 @@ function InvitationDirectionsForm({
             onChange={(event) => setDraft(event.target.value)}
           />
         </label>
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className={formActionsClassName}>
           {error ? (
             <p role="alert" className="mr-auto text-sm text-destructive">
               {error}
@@ -244,15 +320,15 @@ function InvitationEmailJoiners() {
   const save = useSaveJoinerEmailPreference()
 
   return (
-    <section className="space-y-3 border-t pt-5">
-      <h2 className="text-sm font-medium">Joiners</h2>
+    <section className="space-y-4">
+      <h2 className={sectionHeadingClassName}>Joiner preferences</h2>
       {query.data ? (
         query.data.joiners.length > 0 ? (
-          <ul className="divide-y rounded-md border">
+          <ul className="divide-y rounded-lg border">
             {query.data.joiners.map((joiner) => (
               <li
                 key={joiner.id}
-                className="flex items-center justify-between gap-3 p-3"
+                className="flex items-center justify-between gap-3 px-4 py-3"
               >
                 <div className="min-w-0 wrap-anywhere">
                   <p className="text-sm font-medium">{joiner.name}</p>
@@ -299,16 +375,16 @@ function InvitationEmailTest({ from }: { from: string | null }) {
   const send = useSendInvitationTestEmail()
 
   return (
-    <section className="space-y-3 border-t pt-5">
-      <h2 className="text-sm font-medium">Test email</h2>
+    <section className="space-y-5">
+      <h2 className={sectionHeadingClassName}>Send a test email</h2>
       <form
-        className="space-y-3"
+        className="space-y-5"
         onSubmit={(event) => {
           event.preventDefault()
           if (from && to.trim() && !send.isPending) send.mutate(to.trim())
         }}
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1">
             <p className="text-sm font-medium">From</p>
             <p className="flex min-h-10 items-center rounded-md border bg-muted/40 px-3 py-2 text-sm wrap-anywhere">
@@ -328,7 +404,7 @@ function InvitationEmailTest({ from }: { from: string | null }) {
             />
           </label>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-3">
+        <div className={formActionsClassName}>
           {send.data ? (
             <p role="status" className="mr-auto min-w-0 text-sm wrap-anywhere">
               SMTP accepted the test email to {send.data.to}.
@@ -402,5 +478,8 @@ function EmailSettingsError({
 
 const inputClassName =
   "h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base focus-visible:outline-2 focus-visible:outline-ring sm:text-sm"
+const sectionHeadingClassName = "font-heading text-base font-semibold"
+const formActionsClassName =
+  "flex flex-wrap items-center justify-end gap-3 border-t pt-4"
 
 export { InvitationEmailSettings }
