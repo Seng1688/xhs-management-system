@@ -15,6 +15,7 @@ import { z } from "zod"
 
 import { db } from "../../db/client.js"
 import {
+  defaultDirectionsOrigin,
   invitationEmailDeliveries,
   invitationEmailSettings,
   invitationJoiners,
@@ -50,7 +51,7 @@ const joinerEmailFields = {
 type InvitationEmailSchedule = { daysBefore: number; sendTime: string }
 type SavedSettings = Pick<
   typeof invitationEmailSettings.$inferSelect,
-  "enabled" | "daysBefore" | "sendTime"
+  "enabled" | "daysBefore" | "sendTime" | "directionsOrigin"
 >
 
 class InvitationEmailError extends Error {
@@ -79,6 +80,7 @@ function formatSettings(
     enabled: settings?.enabled ?? false,
     smtpConfigured: Boolean(from),
     from,
+    directionsOrigin: settings?.directionsOrigin ?? defaultDirectionsOrigin,
     schedule:
       settings?.daysBefore != null && settings.sendTime
         ? {
@@ -141,6 +143,19 @@ async function saveInvitationEmailSchedule({
   return formatSettings(settings, getConfiguredEmailSender())
 }
 
+async function saveInvitationDirectionsOrigin(directionsOrigin: string) {
+  const [settings] = await db
+    .insert(invitationEmailSettings)
+    .values({ id: settingsId, directionsOrigin })
+    .onConflictDoUpdate({
+      target: invitationEmailSettings.id,
+      set: { directionsOrigin },
+    })
+    .returning()
+
+  return formatSettings(settings, getConfiguredEmailSender())
+}
+
 function listInvitationEmailJoiners() {
   return db
     .select(joinerEmailFields)
@@ -160,7 +175,9 @@ async function saveJoinerEmailPreference(id: string, sendEmail: boolean) {
 }
 
 async function sendInvitationTestEmail(to: string) {
-  if (!getConfiguredEmailSender()) {
+  const { smtpConfigured, directionsOrigin } =
+    await getInvitationEmailSettings()
+  if (!smtpConfigured) {
     throw new InvitationEmailError(
       409,
       "Configure SMTP on the API before sending a test email."
@@ -172,8 +189,9 @@ async function sendInvitationTestEmail(to: string) {
       buildInvitationEmail({
         to,
         recipientName: "Sam",
-        shopName: "Cedar Café",
+        shopName: "yoo noodle menjalara",
         address: "12 Jalan Telawi, Bangsar, Kuala Lumpur",
+        directionsOrigin,
         visitDatetime: new Date("2030-06-15T15:00:00+08:00"),
         test: true,
       })
@@ -193,7 +211,8 @@ async function sendInvitationTestEmail(to: string) {
 }
 
 async function sendInvitationEmails(invitationId: string, updatedAt: string) {
-  const { enabled, smtpConfigured } = await getInvitationEmailSettings()
+  const { enabled, smtpConfigured, directionsOrigin } =
+    await getInvitationEmailSettings()
   if (!enabled || !smtpConfigured) {
     throw new InvitationEmailError(
       409,
@@ -256,7 +275,7 @@ async function sendInvitationEmails(invitationId: string, updatedAt: string) {
   const result = { sent: 0, alreadySent: 0, failed: 0, unconfirmed: 0 }
   for (const recipient of recipients) {
     const outcome = await sendVisitEmail(
-      { invitationId, visitDatetime, shopName, address },
+      { invitationId, visitDatetime, shopName, address, directionsOrigin },
       recipient
     )
     result[outcome]++
@@ -288,6 +307,7 @@ async function sendDueInvitationEmails(
         visitDatetime: invitations.visitDatetime,
         shopName: invitations.shopName,
         address: invitations.address,
+        directionsOrigin: invitationEmailSettings.directionsOrigin,
         recipient: { id: joiners.id, email: joiners.email, name: joiners.name },
       })
       .from(invitations)
@@ -348,11 +368,13 @@ function sendVisitEmail(
     visitDatetime,
     shopName,
     address,
+    directionsOrigin,
   }: {
     invitationId: string
     visitDatetime: Date
     shopName: string
     address: string | null
+    directionsOrigin: string
   },
   recipient: { id: string; email: string; name: string },
   scheduledAt?: Date
@@ -367,6 +389,7 @@ function sendVisitEmail(
         recipientName: recipient.name,
         shopName,
         address,
+        directionsOrigin,
         visitDatetime,
       }),
     },
@@ -463,6 +486,7 @@ export {
   getInvitationEmailSettings,
   InvitationEmailError,
   listInvitationEmailJoiners,
+  saveInvitationDirectionsOrigin,
   saveJoinerEmailPreference,
   saveInvitationEmailSchedule,
   saveInvitationEmailSettings,

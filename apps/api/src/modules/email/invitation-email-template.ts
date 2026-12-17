@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs"
 import type { EmailMessage } from "./email.service.js"
 
 const bearCid = "invitation-cookie-bear@xhs.local"
-const bearPath = new URL("../../../assets/invitation-card-bear.png", import.meta.url)
+const bearPath = new URL(
+  "../../../assets/invitation-card-bear.png",
+  import.meta.url
+)
 let bearImage: Buffer | undefined
 
 const visitTimeZone = "Asia/Kuala_Lumpur"
@@ -21,6 +24,7 @@ function buildInvitationEmail({
   recipientName,
   shopName,
   address,
+  directionsOrigin,
   visitDatetime,
   test = false,
 }: {
@@ -28,12 +32,23 @@ function buildInvitationEmail({
   recipientName: string
   shopName: string
   address: string | null
+  directionsOrigin: string
   visitDatetime: Date
   test?: boolean
 }): EmailMessage {
   bearImage ??= readFileSync(bearPath)
 
-  const location = address?.trim() || "Address to be confirmed"
+  const savedAddress = address?.trim()
+  const location = savedAddress || "Address to be confirmed"
+  const directions = new URL("https://www.google.com/maps/dir/")
+  directions.search = new URLSearchParams({
+    api: "1",
+    origin: directionsOrigin,
+    destination: savedAddress
+      ? `${shopName}, ${savedAddress.replace(/\s+/g, " ")}`
+      : shopName,
+    travelmode: "driving",
+  }).toString()
   const visitDate = visitDateFormatter.format(visitDatetime)
   const visitTime = visitTimeFormatter.format(visitDatetime)
   const greeting = `Hi ${recipientName},`
@@ -51,6 +66,9 @@ function buildInvitationEmail({
       `You’re invited to visit ${shopName}.`,
       `When: ${visitDate} at ${visitTime} (Malaysia time)`,
       `Where: ${location}`,
+      "",
+      `Driving directions from ${directionsOrigin}`,
+      directions.href,
     ].join("\n"),
     html: `<!doctype html>
 <html lang="en">
@@ -96,6 +114,10 @@ function buildInvitationEmail({
                     <p style="margin:2px 0 16px;color:#745348;font:13px/19px Arial,sans-serif;"><strong style="color:#422f27;">${escapeHtml(visitTime)}</strong> &middot; Malaysia time (MYT)</p>
                     <p style="margin:0 0 4px;color:#8a4c44;font:bold 12px/18px Arial,sans-serif;letter-spacing:1.6px;text-transform:uppercase;">Address</p>
                     <p style="margin:0;color:#5d443a;font:15px/23px Arial,sans-serif;">${escapeHtml(location).replace(/\r\n?|\n/g, "<br>")}</p>
+                    <p style="margin:15px 0 4px;">
+                      <a href="${escapeHtml(directions.href)}" style="display:inline-block;padding:9px 14px;border:1px solid #dfbdab;border-radius:8px;background:#faeee5;color:#713d36;font:bold 14px/20px Arial,sans-serif;text-decoration:underline;">Driving directions in Google Maps</a>
+                    </p>
+                    <p style="margin:0;color:#745348;font:13px/19px Arial,sans-serif;">From ${escapeHtml(directionsOrigin)}</p>
                   </td>
                 </tr>
                 <tr>

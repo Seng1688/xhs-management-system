@@ -5,6 +5,7 @@ type InvitationEmailSettings = {
   enabled: boolean
   smtpConfigured: boolean
   from: string | null
+  directionsOrigin: string
   schedule: InvitationEmailSchedule | null
 }
 type JoinerEmailPreference = {
@@ -49,9 +50,18 @@ function useInvitationEmailSettings() {
 function useSaveInvitationEmailSettings() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { enabled: boolean } | InvitationEmailSchedule) =>
+    mutationFn: (
+      input:
+        | { enabled: boolean }
+        | InvitationEmailSchedule
+        | { directionsOrigin: string }
+    ) =>
       emailRequest<InvitationEmailSettings>(
-        "enabled" in input ? "/settings" : "/schedule",
+        "enabled" in input
+          ? "/settings"
+          : "directionsOrigin" in input
+            ? "/directions"
+            : "/schedule",
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },

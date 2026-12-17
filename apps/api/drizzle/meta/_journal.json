@@ -92,6 +92,13 @@
       "when": 1797512464744,
       "tag": "0012_invitation_email_schedule",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797513513342,
+      "tag": "0013_invitation_email_directions",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "invitation_email_settings" ADD COLUMN "directions_origin" text DEFAULT 'Metro Prima' NOT NULL;

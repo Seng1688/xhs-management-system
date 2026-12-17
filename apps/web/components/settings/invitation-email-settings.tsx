@@ -35,9 +35,14 @@ function InvitationEmailSettings() {
     )
   }
 
-  const { enabled, from, smtpConfigured, schedule } = settings.data
+  const { enabled, from, smtpConfigured, schedule, directionsOrigin } =
+    settings.data
   const changingToggle =
     save.variables !== undefined && "enabled" in save.variables
+  const changingSchedule =
+    save.variables !== undefined && "daysBefore" in save.variables
+  const changingDirections =
+    save.variables !== undefined && "directionsOrigin" in save.variables
 
   return (
     <div className="space-y-5">
@@ -71,9 +76,18 @@ function InvitationEmailSettings() {
         }
         schedule={schedule}
         disabled={save.isPending}
-        saving={save.isPending && !changingToggle}
-        error={changingToggle ? undefined : save.error?.message}
+        saving={save.isPending && changingSchedule}
+        error={changingSchedule ? save.error?.message : undefined}
         onSave={(schedule) => save.mutate(schedule)}
+      />
+      <InvitationDirectionsForm
+        key={directionsOrigin}
+        directionsOrigin={directionsOrigin}
+        disabled={save.isPending}
+        saving={save.isPending && changingDirections}
+        saved={save.isSuccess && changingDirections}
+        error={changingDirections ? save.error?.message : undefined}
+        onSave={(directionsOrigin) => save.mutate({ directionsOrigin })}
       />
       {enabled ? <InvitationEmailJoiners /> : null}
       <InvitationEmailTest from={from} />
@@ -153,6 +167,71 @@ function InvitationEmailScheduleForm({
           <Button disabled={!canSave} type="submit">
             <Save aria-hidden="true" />
             {saving ? "Saving…" : "Save schedule"}
+          </Button>
+        </div>
+      </form>
+    </section>
+  )
+}
+
+function InvitationDirectionsForm({
+  directionsOrigin,
+  disabled,
+  saving,
+  saved,
+  error,
+  onSave,
+}: {
+  directionsOrigin: string
+  disabled: boolean
+  saving: boolean
+  saved: boolean
+  error?: string
+  onSave: (directionsOrigin: string) => void
+}) {
+  const [draft, setDraft] = useState(directionsOrigin)
+  const origin = draft.trim()
+  const canSave = !disabled && origin.length > 0 && origin !== directionsOrigin
+
+  return (
+    <section className="space-y-3 border-t pt-5">
+      <h2 className="text-sm font-medium">Google Maps directions</h2>
+      <p className="text-sm text-muted-foreground">
+        The invitation email links to a driving route from this starting point
+        to the shop.
+      </p>
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (canSave) onSave(origin)
+        }}
+      >
+        <label className="grid min-w-0 gap-1 text-sm font-medium">
+          Starting point
+          <input
+            className={inputClassName}
+            disabled={disabled}
+            maxLength={200}
+            required
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </label>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {error ? (
+            <p role="alert" className="mr-auto text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+          {saved && origin === directionsOrigin ? (
+            <p role="status" className="mr-auto text-sm text-muted-foreground">
+              Starting point saved.
+            </p>
+          ) : null}
+          <Button disabled={!canSave} type="submit">
+            <Save aria-hidden="true" />
+            {saving ? "Saving…" : "Save starting point"}
           </Button>
         </div>
       </form>

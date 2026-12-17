@@ -12,9 +12,14 @@ import {
 import { invitations } from "./invitations.js"
 import { joiners } from "./joiners.js"
 
+const defaultDirectionsOrigin = "Metro Prima"
+
 const invitationEmailSettings = pgTable("invitation_email_settings", {
   id: text("id").primaryKey(),
   enabled: boolean("enabled").default(false).notNull(),
+  directionsOrigin: text("directions_origin")
+    .default(defaultDirectionsOrigin)
+    .notNull(),
   daysBefore: integer("days_before"),
   sendTime: time("send_time", { precision: 0 }),
   scheduleActiveSince: timestamp("schedule_active_since", {
@@ -45,4 +50,8 @@ const invitationEmailDeliveries = pgTable(
   ]
 )
 
-export { invitationEmailDeliveries, invitationEmailSettings }
+export {
+  defaultDirectionsOrigin,
+  invitationEmailDeliveries,
+  invitationEmailSettings,
+}
